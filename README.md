@@ -85,7 +85,7 @@
 - **Pages Function `functions/api/chat/completions.js`**：`export async function onRequest(context) { const { request, env } = context; return env.CHAT_WORKER.fetch(request); }`，通过 Service Binding 内部调用 Worker，不暴露 Worker 公网地址。
 - **域名验证说明**：只能阻止其它网站在浏览器里直接调用（Origin 白名单），不是用户身份认证；真正保护 API 的是 Key 只存在 Worker Secret 中且不下发前端。更强防滥用可叠加 Cloudflare WAF 限流 / Turnstile。
 - **上线步骤见 [`cloudflare-setup-guide.md`](cloudflare-setup-guide.md)**（每一步的 Cloudflare 控制台入口、变量名、填什么值、改完必须重新部署、验证 curl 与排查表）。要点：① 创建 Worker `piil-api-proxy` 粘贴 `worker.js` 并部署；② 在 Worker 添加「机密」`PIIL_API_KEY`、`AMD_API_KEY`（AMD Token Factory 的 `rc-...` Key）并重新部署；③ Pages 添加 Service Binding（变量名 `CHAT_WORKER`，服务 `piil-api-proxy`）；④ 把 `functions/api/chat/completions.js` 放到 Pages 项目根目录；⑤ 上传新版 `index.html` 到站点 `Piil/index.html`（与 `agent-mode.js`、`agent-mode.css`、`api-service.html` 同目录）；⑥ 重新部署 Pages 并验证。
-- **当前线上状态（2026-12-27 实测）**：`www.pinkoc.top` 由 Cloudflare Pages 承载，根是 Pinkoc 主站单页应用（未命中路径会返回主站 HTML **200**，验证时不能只看状态码）。`/Piil/` 仍是旧版 “Piil Chat”；`/Piil/index.html` 308 → `/Piil/`、`/Piil/api-service.html` 308 → `/Piil/api-service`；`/Piil/agent-mode.js`、`/Piil/checkupdate.json`、`/api/chat/completions` 都返回主站 HTML（200 `text/html`），说明 1.4.0 文件、Function / Worker 路由、`checkupdate.json` 均未上线；Worker / Secret / 绑定 / 路由尚未配置。**本次未上传任何线上文件、未操作 Cloudflare 账号**。
+- **线上状态（2026-12-27 17:20 已按方案 A 上线）**：Piil 1.4.0 已随 `PinWeb` 提交 `1ec4197` 推送到 Pages 项目 `pinkoc`（Git 自动部署，最新部署 `98a467c2`，`functions=true`）；Worker `piil-api-proxy` 已部署（`workers_dev` 关闭），Pages 已添加 Service Binding `CHAT_WORKER`（production + preview），Secret `PIIL_API_KEY` / `AMD_API_KEY` 已写入。实测：`/Piil/` 标题 `Piil`、`agent-mode.js` 为 `application/javascript`、`checkupdate.json` 为 `application/json`、APK 可下载；GET `/api/chat/completions`（官方 Origin）405 JSON、非官方 Origin 403、`DeepSeek-V4.1-Flash` 真实调用 200（回复 `ok`），线上页面 Electron 实测对话成功。**仍待处理**：① `piil.pinkoc.top` 公网 DNS 为 NXDOMAIN（`pinkoc.top` zone 内无该记录），`piil-1.0-flash` / `piil-1.0` 经 Worker 返回 502，需部署 Piil 后端并添加解析或更换上游地址；② Windows 安装包尚未托管（`/Piil/download/Piil-1.4.0-win-x64-setup.exe` 目前被主站 SPA 兜底返回 `200 text/html`），需按指南第 8 步用 R2 + `download-worker.js` 或 GitHub Releases。
 
 ---
 
@@ -210,7 +210,9 @@
 
 **未验证 / 已知事项**
 
-- 线上 `https://www.pinkoc.top/Piil/` 当前仍是旧版 “Piil Chat” 页面；`/Piil/agent-mode.js`、`/Piil/checkupdate.json`、`/api/chat/completions` 目前都返回主站 HTML（200 `text/html`，单页应用兜底）；Cloudflare Worker / Secret / Pages 绑定或 Worker 路由 / 安装包托管均未部署（需你按 `cloudflare-setup-guide.md` 手动操作）；`https://piil.pinkoc.top` 在本机仍 TLS 不可达，Piil 模型上游实际模型名需上线后确认；`download-worker.js` 仅用模拟 R2 绑定验证，真实 R2 行为待你部署后按指南 8.2 的 curl 复核。
+- **部署后实测（2026-12-27，方案 A 已上线）**：静态文件 —— `/Piil/` 200 `text/html` 39245 字节（title `Piil`）、`agent-mode.js` 200 `application/javascript` 152542、`agent-mode.css` 200 `text/css` 22270、`checkupdate.json` 200 `application/json` 774 + `Cache-Control: no-store`、APK 200 `application/vnd.android.package-archive` 3248935；`api-service.html` / `official.html` 308 到无后缀路径，`/Piil/official` 200 标题 `Piil — 由 Pinkoc 训练的 Piil 大模型`。接口 —— GET 官方 Origin → 405 JSON `仅支持 POST 请求`；`https://evil.example` → 403 JSON；`DeepSeek-V4.1-Flash` → 200（9.4s，`choices[0].message.content="ok"`，上游 `self-dploy/DeepSeek-V4.1-Flash`）；`piil-1.0-flash` → 502（`piil.pinkoc.top` 公网 DoH 为 NXDOMAIN，Worker 已发出请求但上游不存在）。线上页面 Electron 实测 —— 标题 `Piil`、`window.PiilAgent` 存在、6 个模型映射正确、选 DeepSeek 发送「只回复：ok」→ 气泡回复 `ok`、控制台 0 错误。`HEAD /Piil/download/Piil-1.4.0-win-x64-setup.exe` → 200 `text/html`（安装包未托管，被主站兜底）。
+- `https://piil.pinkoc.top` 公网无 DNS 记录（Cloudflare zone `pinkoc.top` 内 NXDOMAIN）；Piil 模型上游地址 / 模型名需你确认：部署 Piil 后端并加 `piil` 解析，或告知我改 `worker.js` 的 `UPSTREAM.piil` 并重新部署即可。
+- Windows 安装包托管未做（需你选：R2 需绑支付方式；或 GitHub Releases，要改 `checkupdate.json` 与 `official.html` 的链接）。
 - AMD 开发者平台 `https://developer.amd.com.cn/radeon/api/v1` 本机探测可达：未带 Key 返回 `401 {"detail":"Login required"}`、错误 Bearer 返回 `401 {"detail":"Invalid bearer token"}`；真实调用需用 Token Factory 的 `rc-...` Key 并部署后验证。模型 ID 以 `GET https://developer.amd.com.cn/radeon/api/v1/models`（带 `Authorization: Bearer rc-...`）为准；前端「DeepSeek V4.1-Flash 1214」发送 `DeepSeek-V4.1-Flash`（卡片标题 `DeepSeek-V4.1-Flash-1214` 也是官方文档列出的可用别名）。
 - 旧版 1.3.0 的本地 localStorage 数据不会迁移到新源 `https://www.pinkoc.top`（需重新填写 Agent 配置）。
 - Origin 白名单依赖浏览器自动发送的 `Origin`，不是用户身份认证；Key 安全依赖「仅存于 Worker Secret」；如需更强防护请叠加 Cloudflare WAF 限流 / Turnstile。
@@ -221,6 +223,7 @@
 
 - 仓库：`https://github.com/0TMenf/Piil-Client.git`（`main` 分支，保留远端 `LICENSE`）。
 - 本次改动已提交并推送到 `main`：新增 `checkupdate.json`、`scripts/build-site.js`、`download-worker.js`，将 `cloudflare-setup-guide.md` 重写为完整部署教程（静态站点合并三种路径 + Worker + Secret + 方案 A/B + checkupdate + 安装包托管 W1/W2 + 域名 + 验收 + 排查），`official.html` 的静态 / 回退更新日志与 `checkupdate.json` 同步。
+- 2026-12-27 17:20 线上部署：站点仓库 `0TMenf/PinWeb` 提交 `1ec4197`（`Piil/` 1.4.0 全套 + `functions/api/chat/completions.js` + `_routes.json` + `_headers`）→ Pages 项目 `pinkoc` 部署 `98a467c2`；Cloudflare 侧 Worker `piil-api-proxy`（version `ca364b18` / 后两次 Secret 更新为 v3）、Service Binding `CHAT_WORKER`（production + preview）、Secret `PIIL_API_KEY` + `AMD_API_KEY` 均已配置；本机 `.build` 临时目录与密钥文件已删除。
 - 上一轮（1.4.0 主体）也已推送：`worker.js`、`functions/api/chat/completions.js`、新版 `index.html`、客户端远程加载改造，移除 `sync-web.js` 与两端页面副本。
 - `.gitignore` 忽略：`node_modules/`、`desktop/dist/`、`android/dist/`、`android/.gradle/`、`android/.kotlin/`、`android/build/`、`android/app/build/`、`.build/`、`.workbuddy/`、日志与本地 IDE 文件（安装包不进入 Git 历史，按需通过 Release 或本机构建产物分发）。
 
