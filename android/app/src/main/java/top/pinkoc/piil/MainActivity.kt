@@ -24,7 +24,7 @@ import androidx.appcompat.app.AppCompatActivity
 
 /**
  * Piil Android 客户端主界面：
- * - WebView 从官方在线页面加载（https://www.pinkoc.top/Piil/index.html），对话模式与 Agent 模式随线上版本实时更新
+ * - WebView 从官方在线页面加载（https://www.pinkoc.top/Piil/chat.html），对话模式与 Agent 模式随线上版本实时更新
  * - 仅官方域名（www.pinkoc.top / pinkoc.top，https）允许在 WebView 内加载；其它外部链接一律交给系统浏览器
  * - 开启 JavaScript 与 DOM Storage，禁止明文 HTTP 与本地文件访问
  * - 返回键：WebView 可后退则后退（Agent 配置弹层打开时先关闭弹层）；首页时双击退出

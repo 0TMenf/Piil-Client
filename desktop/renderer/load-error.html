@@ -141,7 +141,7 @@
     <img class="logo" id="logo" src="https://www.pinkoc.top/logo.png" alt="Piil" referrerpolicy="no-referrer" />
     <h1>无法加载 Piil 在线页面</h1>
     <p class="desc">Piil 需要从官方页面加载最新界面与真实模型接口，请检查网络连接后重试。</p>
-    <p class="target" id="targetUrl">https://www.pinkoc.top/Piil/index.html</p>
+    <p class="target" id="targetUrl">https://www.pinkoc.top/Piil/chat.html</p>
     <p class="detail" id="errorDetail" hidden></p>
     <button class="retry-btn" id="retryBtn" type="button">重试</button>
     <p class="hint">若持续失败，可稍后再试或访问 https://www.pinkoc.top 了解 Piil。</p>
@@ -152,7 +152,7 @@
       var params = new URLSearchParams(window.location.search);
       var code = params.get('code') || '';
       var desc = params.get('desc') || '';
-      var target = params.get('url') || 'https://www.pinkoc.top/Piil/index.html';
+      var target = params.get('url') || 'https://www.pinkoc.top/Piil/chat.html';
 
       var targetEl = document.getElementById('targetUrl');
       var detailEl = document.getElementById('errorDetail');

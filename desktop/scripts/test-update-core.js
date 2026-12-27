@@ -5,7 +5,7 @@
  *   npm test
  * 覆盖：语义化版本比较、更新信息校验、平台下载链接选择、5 秒超时、
  *      禁用缓存（时间戳 + 请求头）、JSON 解析失败、HTTP 错误、重定向。
- * 当前客户端版本 APP_VERSION = 1.4.0，示例远程版本使用 1.5.0。
+ * 当前客户端版本 APP_VERSION = 1.4.1，示例远程版本使用 1.5.0。
  */
 
 const assert = require('node:assert/strict');
@@ -42,8 +42,8 @@ function startServer(handler) {
 
 (async () => {
   console.log('\n[1] 语义化版本比较');
-  await test('当前版本常量为 1.4.0', () => {
-    assert.equal(core.APP_VERSION, '1.4.0');
+  await test('当前版本常量为 1.4.1', () => {
+    assert.equal(core.APP_VERSION, '1.4.1');
     assert.equal(core.APP_NAME, 'Piil');
   });
   await test('远程 1.5.0 > 当前 1.4.0', () => {
@@ -184,10 +184,10 @@ function startServer(handler) {
   await test('连接失败时 reject（不阻塞启动）', async () => {
     await assert.rejects(() => core.fetchJsonWithTimeout('http://127.0.0.1:1/checkupdate.json', 1000));
   });
-  await test('端到端：抓取 + 校验（远程 1.5.0 > 当前 1.4.0，强制更新）', async () => {
+  await test('端到端：抓取 + 校验（远程 1.5.0 > 当前 1.4.1，强制更新）', async () => {
     const raw = await core.fetchJsonWithTimeout(`${base}/ok`, 5000);
     const info = core.normalizeUpdateInfo({ ...raw, force_update: true }, core.APP_VERSION, 'windows');
-    assert.equal(core.APP_VERSION, '1.4.0');
+    assert.equal(core.APP_VERSION, '1.4.1');
     assert.equal(info.forceUpdate, true);
     assert.equal(info.downloadUrl, samplePayload.download_url_windows);
   });

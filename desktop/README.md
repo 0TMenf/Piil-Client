@@ -1,10 +1,12 @@
 # Piil — Windows 桌面客户端（Electron）
 
-> 当前版本：`1.4.0` · 开发/训练方：Pinkoc · 官网：https://www.pinkoc.top · 图标：https://www.pinkoc.top/logo.png
+> 当前版本：`1.4.1` · 开发/训练方：Pinkoc · 官网：https://www.pinkoc.top · 图标：https://www.pinkoc.top/logo.png
+>
+> **1.4.1 变更（当前）**：主窗口改为加载 `https://www.pinkoc.top/Piil/chat.html`（官网迁至 `/Piil/`，客户端直接打开聊天页）；重打 `Piil-1.4.1-win-x64-setup.exe`（GitHub Release `v1.4.1`）；聊天页「下载客户端」在客户端内自动隐藏。以下 1.4.0 段落保留为历史说明。
 
 ## 0. 1.4.0 变更
 
-- **聊天页面改为从官方在线页面加载**：主窗口直接加载 `https://www.pinkoc.top/Piil/index.html`，不再内嵌本地 `renderer/index.html`；线上更新页面后客户端重启即生效，无需重新打包。加载失败（网络错误或 HTTP 4xx/5xx）显示本地错误页 `renderer/load-error.html` 并可点击「重试」，**不回退到旧版聊天页面**。
+- **聊天页面改为从官方在线页面加载**：主窗口直接加载 `https://www.pinkoc.top/Piil/chat.html`，不再内嵌本地 `renderer/index.html`；线上更新页面后客户端重启即生效，无需重新打包。加载失败（网络错误或 HTTP 4xx/5xx）显示本地错误页 `renderer/load-error.html` 并可点击「重试」，**不回退到旧版聊天页面**。
 - **导航策略集中到 `url-policy.js`**：仅 `https://www.pinkoc.top` / `https://pinkoc.top` 允许在应用窗口内加载；`api-service.html` 仍在应用内新窗口打开（现在加载线上的 `https://www.pinkoc.top/Piil/api-service.html`）；其它 http/https 链接交给系统默认浏览器。
 - **对话模式真实模型**：`Piil 1.0 Flash`、`Piil 1.0`、`DeepSeek V4.1-Flash 1214` 统一请求同源 `POST /api/chat/completions`（Cloudflare Worker `worker.js` + Pages Function `functions/api/chat/completions.js`，部署见根目录 `cloudflare-setup-guide.md`）；前端不持有任何 Key。
 - 版本号升级为 `1.4.0`；移除 `scripts/sync-web.js` 与 `renderer/` 下的网页副本。
@@ -50,7 +52,7 @@ desktop/
 │   ├── mock-update-server.js# 本地模拟 checkupdate.json（联调 / 验证弹窗）
 │   ├── test-update-core.js  # 更新核心单元测试（22 项）
 │   └── test-url-policy.js   # URL 策略单元测试（6 项）
-└── dist/                    # 打包产物（Piil-1.4.0-win-x64-setup.exe、win-unpacked/Piil.exe）
+└── dist/                    # 打包产物（Piil-1.4.1-win-x64-setup.exe、win-unpacked/Piil.exe）
 ```
 
 聊天页面与 Agent 模式的源文件在仓库根目录：`index.html`、`api-service.html`、`agent-mode.css`、`agent-mode.js`。
@@ -75,7 +77,7 @@ npm run dev
 :: 单元测试：更新核心 22 项 + URL 策略 6 项（共 28 项）
 npm test
 
-:: 打包 Windows x64 NSIS 安装包 → dist\Piil-1.4.0-win-x64-setup.exe
+:: 打包 Windows x64 NSIS 安装包 → dist\Piil-1.4.1-win-x64-setup.exe
 npm run dist
 
 :: 只生成免安装目录版 → dist\win-unpacked\Piil.exe
@@ -87,7 +89,7 @@ npm run pack
 - `npm run dist` 使用 `electron-builder --win nsis --x64`，产物名 `Piil-${version}-win-${arch}-setup.exe`，与 `checkupdate.json` 的 `download_url_windows` 命名一致。
 - 未配置代码签名证书时 electron-builder 自动跳过签名（首次运行 SmartScreen 可能提示未知发布者）。
 - **Windows 已知坑**：若 electron-builder 下载 `winCodeSign-2.6.0.7z` 时报 `Cannot create symbolic link ... libcrypto.dylib`（无管理员/开发者模式权限），是压缩包里的 macOS 符号链接导致。可手动用 7-Zip 解压该包（跳过 `darwin` 目录）到 `%LOCALAPPDATA%\electron-builder\Cache\winCodeSign\winCodeSign-2.6.0\`，再执行 `npm run dist` 即可。
-- 离线 / 自动化联调：`PIIL_PAGE_URL=http://127.0.0.1:xxxx/Piil/index.html` 可临时替换启动页面（仅联调用；正式运行固定为 `https://www.pinkoc.top/Piil/index.html`）。注意页面会请求同源 `/api/chat/completions`，本地联调需自行 mock 或反代；若直连已部署的 Cloudflare API（不同源），需把本地来源加入 Worker 的 `ALLOWED_ORIGINS`。
+- 离线 / 自动化联调：`PIIL_PAGE_URL=http://127.0.0.1:xxxx/Piil/chat.html` 可临时替换启动页面（仅联调用；正式运行固定为 `https://www.pinkoc.top/Piil/chat.html`）。注意页面会请求同源 `/api/chat/completions`，本地联调需自行 mock 或反代；若直连已部署的 Cloudflare API（不同源），需把本地来源加入 Worker 的 `ALLOWED_ORIGINS`。
 
 ## 4. 窗口、加载与安全行为
 
@@ -96,7 +98,7 @@ npm run pack
 | 窗口标题 | `Piil`（由页面 `<title>` 同步） |
 | 默认尺寸 | 960 × 720，最小 480 × 600，背景 `#181818` |
 | 应用图标 | `assets/icon.ico`（由 https://www.pinkoc.top/logo.png 生成：16/24/32/48/64/128/256） |
-| 页面加载 | `loadURL('https://www.pinkoc.top/Piil/index.html')`；跟随服务器重定向（如 Page 的 308） |
+| 页面加载 | `loadURL('https://www.pinkoc.top/Piil/chat.html')`；跟随服务器重定向（如 Page 的 308） |
 | 加载失败 | `did-fail-load`（主框架，忽略 `ERR_ABORTED`）或 `did-navigate` HTTP 状态码 ≥ 400 → 加载本地 `renderer/load-error.html`（显示目标地址、错误码/描述与「重试」按钮，`piilDesktop.retryLoad()` 重新加载官方页面）；**不回退本地旧页面** |
 | 导航策略 | 官方域名（`www.pinkoc.top` / `pinkoc.top`，仅 https）在窗口内加载；主窗口点击 `api-service.html`（或 `window.open`）改为应用内新窗口打开 `https://www.pinkoc.top/Piil/api-service.html`；其它 http/https 交给系统浏览器；其它协议不打开 |
 | api-service | 应用内新窗口 640×720，标题「Piil API 服务」，同页面已打开时聚焦已有窗口；同样带加载失败错误页与重试 |
@@ -116,7 +118,7 @@ npm run pack
    - 5 秒**总超时**（`UPDATE_TIMEOUT_MS = 5000`，覆盖重定向链）
    - 禁用缓存：URL 追加 `_t=<时间戳>` + 请求头 `Cache-Control: no-cache, no-store, max-age=0`、`Pragma: no-cache`、`Accept: application/json`
    - 跟随最多 3 次重定向；非 2xx、非 JSON、字段非法一律视为失败
-2. 解析 JSON 并与 `APP_VERSION = "1.4.0"` 做**语义化版本比较**（数值比较，忽略 `v` 前缀与 `-beta` 等后缀）
+2. 解析 JSON 并与 `APP_VERSION = "1.4.1"` 做**语义化版本比较**（数值比较，忽略 `v` 前缀与 `-beta` 等后缀）
    - 仅当 `远程 version > 当前版本` 时弹更新窗口；否则正常进入
 3. 按平台选择下载链接：Windows 读取 `download_url_windows`
 4. 异常处理：网络失败 / 超时 / JSON 解析失败 → **不阻塞启动，静默跳过**，写入日志 `%APPDATA%\Piil\logs\update.log`
@@ -144,11 +146,11 @@ npm run pack
 
 ## 6. 版本号同步清单
 
-需要同时修改的位置（当前均为 `1.4.0`）：
+需要同时修改的位置（当前均为 `1.4.1`）：
 
 1. `desktop/package.json` → `"version"`
 2. `desktop/update-core.js` → `APP_VERSION`（主进程实际比较用的常量；`getAppInfo` 返回的版本、日志、User-Agent 也引用它）
 3. `android/app/build.gradle.kts` → `versionName`（`versionCode` 同步递增，当前 `10400`）
 4. `android/app/src/main/java/top/pinkoc/piil/AppConfig.kt` → `APP_VERSION`
-5. `official.html` → `FALLBACK.version` / `FALLBACK.versionName` / 静态下载链接
+5. `index.html`（官网）→ `FALLBACK.version` / `FALLBACK.versionName` / 静态下载链接
 6. `checkupdate.json` 中的 `version` / `version_name` / 下载文件名

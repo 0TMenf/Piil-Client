@@ -8,6 +8,8 @@
 
 ---
 
+> **1.4.1 路径变更（先看）**：站点现为 `/Piil/` = 官网（`index.html`）、`/Piil/chat.html` = 聊天页、`/Piil/official(.html)` = 旧官网跳转页；客户端直接打开 `/Piil/chat.html`；聊天页左上角「下载客户端」在客户端内自动隐藏。下文若出现「`index.html` 是聊天页 / `official.html` 是官网」的旧描述（1.4.0 时期），以本说明与 §0.2 表格为准；Worker / Secret / 绑定 / checkupdate / Releases / 域名等步骤均不变。
+
 ## 0. 部署全貌
 
 ### 0.1 最终架构
@@ -45,13 +47,14 @@ Worker：piil-api-proxy（worker.js）
 
 | 本地文件 | 部署到哪里 | 线上地址 / 作用 |
 | --- | --- | --- |
-| `index.html` | 站点 `Piil/index.html` | `https://www.pinkoc.top/Piil/index.html`（Pages 会 308 跳到 `/Piil/`，正常） |
+| `index.html` | 站点 `Piil/index.html` | `https://www.pinkoc.top/Piil/`（**官网首页**；1.4.1 起为新版 WorkBuddy 风格，读取 `checkupdate.json` 展示下载） |
+| `chat.html` | 站点 `Piil/chat.html` | `https://www.pinkoc.top/Piil/chat.html`（308 跳到 `/Piil/chat`）；**聊天页**（客户端也加载它）；左上角「下载客户端」 |
 | `agent-mode.css`、`agent-mode.js` | 站点 `Piil/` | `/Piil/agent-mode.css`、`/Piil/agent-mode.js`（Agent 模式） |
-| `api-service.html` | 站点 `Piil/api-service.html` | 顶部「API 服务」链接 |
-| `official.html` | 站点 `Piil/official.html` | Piil 官网（读取 `checkupdate.json` 展示下载） |
-| `checkupdate.json` | 站点 `Piil/checkupdate.json` | 客户端自动更新 + 官网下载区 |
-| `Piil-1.4.0-android.apk`（3.10 MiB） | 站点 `Piil/download/` | `https://www.pinkoc.top/Piil/download/Piil-1.4.0-android.apk` |
-| `Piil-1.4.0-win-x64-setup.exe`（78.29 MiB） | **不能放 Pages**（单文件上限 25 MiB）→ R2 或 GitHub Releases | `https://www.pinkoc.top/Piil/download/Piil-1.4.0-win-x64-setup.exe`（R2 + Worker 方案时地址不变） |
+| `api-service.html` | 站点 `Piil/api-service.html` | API 服务页；「返回 Piil」→ `chat.html` |
+| `official.html` | 站点 `Piil/official.html` | 旧官网地址的跳转页（跳到 `/Piil/`） |
+| `checkupdate.json` | 站点 `Piil/checkupdate.json` | 客户端自动更新 + 官网下载区（当前 1.4.1） |
+| `Piil-1.4.1-android.apk`（3.10 MiB） | 站点 `Piil/download/` | `https://www.pinkoc.top/Piil/download/Piil-1.4.1-android.apk`（旧 1.4.0 APK 保留） |
+| `Piil-1.4.1-win-x64-setup.exe`（78.29 MiB） | **不能放 Pages**（单文件上限 25 MiB）→ 已采用 GitHub Releases `v1.4.1` | `https://github.com/0TMenf/Piil-Client/releases/download/v1.4.1/Piil-1.4.1-win-x64-setup.exe` |
 | `worker.js` | Cloudflare Worker `piil-api-proxy` 的在线代码编辑器 | 校验 Origin / 路由 / 注入 Secret / 转发上游 |
 | `functions/api/chat/completions.js` | **Pages 项目根目录**的 `functions/api/chat/completions.js`（不是构建输出目录） | 方案 A 的 Pages Function |
 | `download-worker.js` | 可选：Worker `piil-download` | 把 R2 里的安装包挂到 `/Piil/download/*` |
@@ -738,9 +741,10 @@ npx wrangler r2 object put piil-download/Piil-1.4.0-win-x64-setup.exe --file des
 
 | 文件 | 职责 |
 | --- | --- |
-| `index.html` | 聊天页；3 个真实模型请求同源 `/api/chat/completions`（`WORKER_API_BASE = '/api'`）；Pollinations 逻辑不变；Agent 模式入口 |
+| `chat.html` | 聊天页；3 个真实模型请求同源 `/api/chat/completions`（`WORKER_API_BASE = '/api'`）；Pollinations 逻辑不变；Agent 模式入口；左上角「下载客户端」（客户端内隐藏） |
 | `agent-mode.css` / `agent-mode.js` | Agent 模式（独立文件，详见 `AGENT.md`） |
-| `official.html` | Piil 官网；下载区读取 `checkupdate.json`，失败回退静态 1.4.0 链接 |
+| `index.html` | Piil 官网（`/Piil/`）；下载区读取 `checkupdate.json`，失败回退静态 1.4.1 链接 |
+| `official.html` | 旧官网地址 `/Piil/official` 的跳转页（跳到 `/Piil/`） |
 | `checkupdate.json` | 客户端自动更新与官网下载区的数据源 |
 | `worker.js` | Worker `piil-api-proxy`：Origin 白名单、请求校验、按 `model` 前缀路由、注入 Secret、转发上游、CORS |
 | `functions/api/chat/completions.js` | Pages Function：`env.CHAT_WORKER.fetch(request)`（方案 A） |

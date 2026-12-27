@@ -3,7 +3,7 @@
 /**
  * 主窗口 / api-service 窗口的预加载脚本。
  * 只通过 contextBridge 暴露只读信息与受控的原生能力（打开外部链接、读取用户选择的本地文件），
- * 不向页面注入任何 node 能力，也不修改 index.html 的样式与逻辑。
+ * 不向页面注入任何 node 能力，也不修改 chat.html 的样式与逻辑。
  */
 
 const { contextBridge, ipcRenderer } = require('electron');

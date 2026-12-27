@@ -2,7 +2,7 @@
 'use strict';
 
 /**
- * 组装 Cloudflare Pages 发布目录（默认 dist-site/），用于把 Piil 1.4.0 上传到
+ * 组装 Cloudflare Pages 发布目录（默认 dist-site/），用于把 Piil 1.4.1 上传到
  * https://www.pinkoc.top/Piil/ 对应的 Pages 项目。
  *
  * 用法（在仓库根目录执行，无需安装任何依赖）：
@@ -12,16 +12,17 @@
  * 输出结构：
  *   dist-site/
  *   ├── Piil/
- *   │   ├── index.html            # 聊天页（对话模式 + Agent 模式入口）
+ *   │   ├── index.html            # 官网首页（WorkBuddy 风格，读取 checkupdate.json）
+ *   │   ├── chat.html             # 聊天页（对话模式 + Agent 模式入口）
  *   │   ├── agent-mode.css
  *   │   ├── agent-mode.js
  *   │   ├── api-service.html
- *   │   ├── official.html         # 官网
+ *   │   ├── official.html         # 旧官网地址 /Piil/official 的跳转页（跳到 /Piil/）
  *   │   ├── checkupdate.json      # 客户端自动更新 / 官网下载区读取
  *   │   └── download/             # 能放进 Pages（≤ 25 MiB）的安装包自动复制到这里
- *   │       └── Piil-1.4.0-android.apk
+ *   │       └── Piil-1.4.1-android.apk
  *   ├── _routes.json              # 只让 /api/chat/completions 进入 Pages Function
- *   └── _headers                 # checkupdate.json 不缓存、index.html 每次校验
+ *   └── _headers                 # checkupdate.json 不缓存、index.html / chat.html 每次校验
  *
  * 注意：dist-site/ 只有 Piil 子目录，不是完整站点。合并进已有站点时，
  *       把 dist-site/Piil 复制到站点根目录（与原有 index.html 同级），
@@ -35,7 +36,16 @@ const ROOT = path.resolve(__dirname, '..');
 const SITE_DIR_NAME = 'Piil';
 // Cloudflare Pages 单文件上限 25 MiB（https://developers.cloudflare.com/pages/platform/limits/）
 const PAGES_FILE_LIMIT = 25 * 1024 * 1024;
-const SITE_FILES = ['index.html', 'agent-mode.css', 'agent-mode.js', 'api-service.html', 'official.html', 'checkupdate.json'];
+// 源文件 → 站点 Piil/ 下的文件名
+const SITE_FILES = [
+  { src: 'index.html', dest: 'index.html' },
+  { src: 'chat.html', dest: 'chat.html' },
+  { src: 'agent-mode.css', dest: 'agent-mode.css' },
+  { src: 'agent-mode.js', dest: 'agent-mode.js' },
+  { src: 'api-service.html', dest: 'api-service.html' },
+  { src: 'official.html', dest: 'official.html' },
+  { src: 'checkupdate.json', dest: 'checkupdate.json' },
+];
 
 const args = process.argv.slice(2);
 if (args.includes('--help') || args.includes('-h')) {
@@ -68,9 +78,9 @@ function fileBaseName(url, label) {
 }
 
 function main() {
-  const missing = SITE_FILES.filter((file) => !fs.existsSync(path.join(ROOT, file)));
+  const missing = SITE_FILES.filter((file) => !fs.existsSync(path.join(ROOT, file.src)));
   if (missing.length > 0) {
-    fail('缺少源文件：' + missing.join('、'));
+    fail('缺少源文件：' + missing.map((file) => file.src).join('、'));
     return;
   }
 
@@ -99,9 +109,9 @@ function main() {
 
   const entries = [];
   for (const file of SITE_FILES) {
-    const src = path.join(ROOT, file);
-    fs.copyFileSync(src, path.join(siteDir, file));
-    entries.push({ path: `${SITE_DIR_NAME}/${file}`, size: fs.statSync(src).size });
+    const src = path.join(ROOT, file.src);
+    fs.copyFileSync(src, path.join(siteDir, file.dest));
+    entries.push({ path: `${SITE_DIR_NAME}/${file.dest}`, size: fs.statSync(src).size });
   }
 
   // Pages Functions 只处理 /api/chat/completions，其余请求保持静态资源 / 原有 _redirects 行为，不占 Workers 配额
@@ -109,7 +119,7 @@ function main() {
   fs.writeFileSync(path.join(OUT_DIR, '_routes.json'), JSON.stringify(routes, null, 2) + '\n');
   fs.writeFileSync(
     path.join(OUT_DIR, '_headers'),
-    ['/Piil/checkupdate.json', '  Cache-Control: no-store', '', '/Piil/index.html', '  Cache-Control: no-cache', ''].join('\n')
+    ['/Piil/checkupdate.json', '  Cache-Control: no-store', '', '/Piil/index.html', '  Cache-Control: no-cache', '', '/Piil/chat.html', '  Cache-Control: no-cache', ''].join('\n')
   );
 
   const downloads = [];

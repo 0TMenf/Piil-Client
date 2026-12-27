@@ -5,7 +5,7 @@
  * 开发/训练方：Pinkoc · https://www.pinkoc.top
  *
  * 职责：
- * 1. 从官方页面 https://www.pinkoc.top/Piil/index.html 加载聊天界面（对话模式与 Agent 模式随线上版本实时更新）
+ * 1. 从官方页面 https://www.pinkoc.top/Piil/chat.html 加载聊天界面（对话模式与 Agent 模式随线上版本实时更新）
  * 2. 窗口标题 / 尺寸 / 背景色 / 图标
  * 3. 官方域名内页面在应用内加载；其它外部链接交给系统浏览器；api-service.html 在应用内新窗口打开
  * 4. 启动时自动检查更新（5 秒超时、禁用缓存、语义化版本比较）
@@ -488,7 +488,7 @@ function registerIpc() {
 
   ipcMain.handle('app:open-external', (_event, url) => openExternalUrl(String(url || '')));
 
-  // 加载错误页「重试」：重新加载该窗口对应的官方页面（主窗口 → index.html，API 窗口 → api-service.html）
+  // 加载错误页「重试」：重新加载该窗口对应的官方页面（主窗口 → chat.html，API 窗口 → api-service.html）
   ipcMain.handle('app:retry-load', (event) => {
     const win = BrowserWindow.fromWebContents(event.sender);
     if (!win || win.isDestroyed()) return false;

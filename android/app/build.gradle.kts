@@ -13,8 +13,8 @@ android {
         applicationId = "top.pinkoc.piil"
         minSdk = 24
         targetSdk = 34
-        versionCode = 10400
-        versionName = "1.4.0" // 与 AppConfig.APP_VERSION、update-core.js 保持一致
+        versionCode = 10401
+        versionName = "1.4.1" // 与 AppConfig.APP_VERSION、update-core.js 保持一致
     }
 
     buildFeatures {

@@ -24,26 +24,26 @@ function test(name, fn) {
 
 console.log('\n[1] 官方页面常量');
 test('聊天页与 API 页统一使用官方域名地址', () => {
-  assert.equal(policy.OFFICIAL_PAGE_URL, 'https://www.pinkoc.top/Piil/index.html');
+  assert.equal(policy.OFFICIAL_PAGE_URL, 'https://www.pinkoc.top/Piil/chat.html');
   assert.equal(policy.API_PAGE_URL, 'https://www.pinkoc.top/Piil/api-service.html');
   assert.equal(policy.OFFICIAL_SITE, 'https://www.pinkoc.top');
 });
 
 console.log('\n[2] isOfficialUrl');
 test('www 与裸域 https 均视为官方', () => {
-  assert.equal(policy.isOfficialUrl('https://www.pinkoc.top/Piil/index.html'), true);
-  assert.equal(policy.isOfficialUrl('https://pinkoc.top/Piil/index.html#chat'), true);
+  assert.equal(policy.isOfficialUrl('https://www.pinkoc.top/Piil/chat.html'), true);
+  assert.equal(policy.isOfficialUrl('https://pinkoc.top/Piil/chat.html#chat'), true);
   assert.equal(policy.isOfficialUrl('https://www.pinkoc.top'), true);
 });
 test('http、其它域名、子域名、端口、欺骗形式均拒绝', () => {
-  assert.equal(policy.isOfficialUrl('http://www.pinkoc.top/Piil/index.html'), false);
-  assert.equal(policy.isOfficialUrl('https://example.com/Piil/index.html'), false);
+  assert.equal(policy.isOfficialUrl('http://www.pinkoc.top/Piil/chat.html'), false);
+  assert.equal(policy.isOfficialUrl('https://example.com/Piil/chat.html'), false);
   assert.equal(policy.isOfficialUrl('https://piil.pinkoc.top/v1'), false);
   assert.equal(policy.isOfficialUrl('https://www.pinkoc.top.evil.com/'), false);
   assert.equal(policy.isOfficialUrl('https://evil.com/www.pinkoc.top'), false);
   assert.equal(policy.isOfficialUrl('https://www.pinkoc.top@evil.com/'), false);
   assert.equal(policy.isOfficialUrl('https://www.pinkoc.top:8443/'), false);
-  assert.equal(policy.isOfficialUrl('file:///C:/Piil/index.html'), false);
+  assert.equal(policy.isOfficialUrl('file:///C:/Piil/chat.html'), false);
   assert.equal(policy.isOfficialUrl('javascript:alert(1)'), false);
   assert.equal(policy.isOfficialUrl(''), false);
   assert.equal(policy.isOfficialUrl(null), false);
@@ -57,7 +57,7 @@ test('官方 API 服务页面识别', () => {
   assert.equal(policy.isApiPageUrl('https://www.pinkoc.top/Piil/api-service.html/'), true);
 });
 test('其它页面与外部地址不算 API 页面', () => {
-  assert.equal(policy.isApiPageUrl('https://www.pinkoc.top/Piil/index.html'), false);
+  assert.equal(policy.isApiPageUrl('https://www.pinkoc.top/Piil/chat.html'), false);
   assert.equal(policy.isApiPageUrl('https://www.pinkoc.top/Piil/api/chat'), false);
   assert.equal(policy.isApiPageUrl('https://example.com/Piil/api-service.html'), false);
   assert.equal(policy.isApiPageUrl('http://www.pinkoc.top/Piil/api-service.html'), false);
