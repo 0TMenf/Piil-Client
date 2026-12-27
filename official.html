@@ -1152,9 +1152,10 @@
           <div class="changelog">
             <span class="changelog-title">更新日志</span>
             <div class="changelog-list" id="changelogList">
-              <div class="changelog-line"><span class="changelog-index">1.</span><span>对话模式接入 DeepSeek V4.1-Flash 1214 真实模型，仅限官方域名使用</span></div>
-              <div class="changelog-line"><span class="changelog-index">2.</span><span>Windows / Android 客户端改为加载官方在线页面，界面更新即时生效</span></div>
-              <div class="changelog-line"><span class="changelog-index">3.</span><span>官方页面加载失败时显示错误页与重试，不再回退旧版本页面</span></div>
+              <div class="changelog-line"><span class="changelog-index">1.</span><span>对话模式接入真实模型：Piil 1.0 Flash、Piil 1.0、DeepSeek V4.1-Flash 1214 通过 Cloudflare 同源代理调用，前端不暴露任何 Key</span></div>
+              <div class="changelog-line"><span class="changelog-index">2.</span><span>Windows / Android 客户端改为加载官方在线页面，界面更新即时生效；加载失败显示错误页并支持重试</span></div>
+              <div class="changelog-line"><span class="changelog-index">3.</span><span>新增 Agent 模式：工具调用与审批、联网搜索、网页读取、跨会话记忆、多套模型配置</span></div>
+              <div class="changelog-line"><span class="changelog-index">4.</span><span>应用名称统一为 Piil，保留深色 / 浅色主题与运行中排队消息</span></div>
             </div>
           </div>
 
@@ -1307,9 +1308,10 @@
         version: '1.4.0',
         versionName: 'Piil 1.4.0',
         changelog: [
-          '对话模式接入 DeepSeek V4.1-Flash 1214 真实模型，仅限官方域名使用',
-          'Windows / Android 客户端改为加载官方在线页面，界面更新即时生效',
-          '官方页面加载失败时显示错误页与重试，不再回退旧版本页面'
+          '对话模式接入真实模型：Piil 1.0 Flash、Piil 1.0、DeepSeek V4.1-Flash 1214 通过 Cloudflare 同源代理调用，前端不暴露任何 Key',
+          'Windows / Android 客户端改为加载官方在线页面，界面更新即时生效；加载失败显示错误页并支持重试',
+          '新增 Agent 模式：工具调用与审批、联网搜索、网页读取、跨会话记忆、多套模型配置',
+          '应用名称统一为 Piil，保留深色 / 浅色主题与运行中排队消息'
         ],
         windows: 'https://www.pinkoc.top/Piil/download/Piil-1.4.0-win-x64-setup.exe',
         android: 'https://www.pinkoc.top/Piil/download/Piil-1.4.0-android.apk'
