@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Piil</string>
+    <string name="update_found_label">发现新版本</string>
+    <string name="update_section_title">更新内容</string>
+    <string name="update_current_label">当前版本</string>
+    <string name="update_latest_label">最新版本</string>
+    <string name="update_force_banner">此版本为强制更新，请完成更新后再继续使用 Piil。</string>
+    <string name="update_version_arrow">→</string>
+    <string name="update_logo_desc">Piil 图标</string>
+</resources>

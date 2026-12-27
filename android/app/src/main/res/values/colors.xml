@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Piil 品牌色（与官网 / 客户端统一） -->
+    <color name="piil_bg">#181818</color>
+    <color name="piil_card">#242424</color>
+    <color name="piil_card_soft">#2b2b2b</color>
+    <color name="piil_border">#3d3d3d</color>
+    <color name="piil_text">#f0f0f0</color>
+    <color name="piil_text_muted">#9a9a9a</color>
+    <color name="piil_accent">#8ec5ff</color>
+    <color name="piil_accent_strong">#b7dbff</color>
+    <color name="piil_accent_soft">#26384a</color>
+    <color name="piil_accent_border">#3b638a</color>
+    <color name="piil_danger">#ff6b6b</color>
+    <color name="piil_primary_text">#141414</color>
+    <color name="piil_pressed">#333333</color>
+    <color name="ic_launcher_background">#181818</color>
+</resources>

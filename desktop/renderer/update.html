@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https://www.pinkoc.top; style-src 'self'; script-src 'self'; connect-src 'none'" />
+  <title>Piil 更新</title>
+  <link rel="stylesheet" href="update.css" />
+</head>
+<body>
+  <main class="panel" id="panel">
+    <header class="header">
+      <img class="logo" src="https://www.pinkoc.top/logo.png" alt="Piil" width="40" height="40" referrerpolicy="no-referrer" draggable="false" />
+      <div class="header-text">
+        <span class="eyebrow">发现新版本</span>
+        <h1 class="title" id="versionName" aria-live="polite">Piil</h1>
+      </div>
+    </header>
+
+    <section class="versions" aria-label="版本信息">
+      <div class="version-box">
+        <span class="version-label">当前版本</span>
+        <span class="version-value" id="currentVersion">-</span>
+      </div>
+      <span class="version-arrow" aria-hidden="true">→</span>
+      <div class="version-box version-box-latest">
+        <span class="version-label">最新版本</span>
+        <span class="version-value version-value-latest" id="latestVersion">-</span>
+      </div>
+    </section>
+
+    <section class="changelog-card" aria-label="更新内容">
+      <div class="section-title">更新内容</div>
+      <div class="changelog" id="changelog"></div>
+    </section>
+
+    <div class="force-banner" id="forceBanner" hidden>
+      <span class="force-dot" aria-hidden="true"></span>
+      <span>此版本为强制更新，请完成更新后再继续使用 Piil。</span>
+    </div>
+
+    <p class="hint" id="hint">下载完成后请重新安装并启动新版本。</p>
+
+    <footer class="actions">
+      <button class="btn btn-secondary" id="laterBtn" type="button">暂不更新</button>
+      <button class="btn btn-primary" id="updateBtn" type="button" autofocus>立即更新</button>
+    </footer>
+  </main>
+
+  <script src="update.js"></script>
+</body>
+</html>

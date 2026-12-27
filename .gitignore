@@ -1,0 +1,18 @@
+# 依赖与构建产物（安装包通过 GitHub Releases 或本机 dist 目录分发）
+node_modules/
+desktop/dist/
+android/.gradle/
+android/.kotlin/
+android/build/
+android/app/build/
+android/dist/
+android/local.properties
+*.iml
+.idea/
+
+# 临时文件与本地工具
+.build/
+.workbuddy/
+*.log
+.DS_Store
+Thumbs.db

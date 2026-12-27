@@ -1,0 +1,74 @@
+{
+  "name": "piil-desktop",
+  "productName": "Piil",
+  "version": "1.3.0",
+  "description": "Piil",
+  "main": "main.js",
+  "author": {
+    "name": "Pinkoc",
+    "url": "https://www.pinkoc.top"
+  },
+  "homepage": "https://www.pinkoc.top",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "sync:web": "node scripts/sync-web.js",
+    "start": "npm run sync:web && electron .",
+    "dev": "npm run sync:web && electron . --dev",
+    "test": "node scripts/test-update-core.js",
+    "mock:update": "node scripts/mock-update-server.js",
+    "pack": "npm run sync:web && electron-builder --win dir --x64",
+    "dist": "npm run sync:web && electron-builder --win nsis --x64"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "top.pinkoc.piil",
+    "productName": "Piil",
+    "executableName": "Piil",
+    "artifactName": "Piil-${version}-win-${arch}-setup.${ext}",
+    "copyright": "Copyright © Pinkoc",
+    "asar": true,
+    "npmRebuild": false,
+    "directories": {
+      "output": "dist",
+      "buildResources": "assets"
+    },
+    "files": [
+      "main.js",
+      "update-core.js",
+      "preload.js",
+      "update-preload.js",
+      "renderer/**/*",
+      "assets/icon.ico",
+      "assets/icon.png",
+      "assets/tray.png",
+      "assets/tray@2x.png"
+    ],
+    "win": {
+      "icon": "assets/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Piil",
+      "installerIcon": "assets/icon.ico",
+      "uninstallerIcon": "assets/icon.ico",
+      "installerHeaderIcon": "assets/icon.ico",
+      "deleteAppDataOnUninstall": false
+    }
+  }
+}

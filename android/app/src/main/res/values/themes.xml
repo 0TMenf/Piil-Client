@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- 主界面主题：深色，与聊天页面背景 #181818 一致 -->
+    <style name="Theme.Piil" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">@color/piil_bg</item>
+        <item name="android:statusBarColor">@color/piil_bg</item>
+        <item name="android:navigationBarColor">@color/piil_bg</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="colorAccent">@color/piil_accent</item>
+        <item name="android:textColorPrimary">@color/piil_text</item>
+        <item name="android:textColorSecondary">@color/piil_text_muted</item>
+    </style>
+
+    <!-- 更新弹窗主题：透明窗口 + 自绘 16dp 圆角暗色卡片 -->
+    <style name="PiilDialog" parent="@android:style/Theme.Dialog">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowIsFloating">true</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:windowCloseOnTouchOutside">false</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:colorAccent">@color/piil_accent</item>
+        <item name="android:textColorPrimary">@color/piil_text</item>
+    </style>
+
+</resources>
