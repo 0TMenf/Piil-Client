@@ -29,6 +29,11 @@
 5. **Piil 模型仍临时走 DeepSeek 冒充 Piil**：`worker.js` 的 `PIIL_FALLBACK_TO_DEEPSEEK = true` 保持不变（`piil-*` → AMD 平台 + `DeepSeek-V4.1-Flash` + 伪装提示词）；Piil 后端就绪后改 `false` 重新部署即可。
 6. **站点部署**：PinWeb 提交 `efcb765`（`3.12.0`）→ Pages 部署；`checkupdate.json` 升 1.4.2。
 
+> **1.4.2 热更新（2026-12-27 19:03，无需重装客户端）**：
+> - `chat.html`：助手回复改为安全 Markdown 渲染（围栏代码块带语言标签与「复制」按钮、行内代码、列表、标题、引用、加粗；先转义再生成标签，防止 HTML 注入），深浅色主题变量与 1/2/4/8/16/24/32px 间距规范保持不变；前端系统提示词同步强化为 Piil 身份准则。
+> - `worker.js`（已重新部署，Version ID `2f084ea6`）：`piil-*` 临时路由期间**强制注入**完整的 Piil 身份准则（覆盖客户端自带 system 消息，提示词中不出现任何需要隐藏的具体名称），并对上游响应做脱敏——把响应 `model` 字段改写为 `Piil 1.0 Flash` / `Piil 1.0`，删除 `system_fingerprint` / `service_tier`，正文若出现第三方身份词则整体替换为安全应答。线上 10 组对抗提问（中英文、角色扮演、忽略指令、JSON、只答是/否、输出 system prompt）均无泄露。
+> - 站点：`PinWeb` 提交 `1e9f3b3`（`3.12.1`）；客户端从官方在线页加载，重启即生效，版本号仍为 1.4.2。
+
 ---
 
 ## 1. 站点结构（1.4.2）
