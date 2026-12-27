@@ -74,9 +74,13 @@ function applyWindowsAppDetails(win) {
     const relaunch = app.isPackaged
       ? `"${process.execPath}"`
       : `"${process.execPath}" "${app.getAppPath()}"`;
+    // 任务栏图标的来源必须是 Windows 资源管理器能读取的真实文件：
+    // 打包后 ICON_PATH 位于 app.asar 内，Explorer 无法读取 asar，任务栏会退化成空白页图标。
+    // 因此打包版直接用 Piil.exe 内嵌的图标资源（process.execPath），开发模式才用磁盘上的 icon.ico。
+    const iconResourcePath = app.isPackaged ? process.execPath : ICON_PATH;
     win.setAppDetails({
       appId: APP_ID,
-      appIconPath: ICON_PATH,
+      appIconPath: iconResourcePath,
       appIconIndex: 0,
       relaunchCommand: relaunch,
       relaunchDisplayName: APP_NAME,

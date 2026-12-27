@@ -2,12 +2,14 @@
 
 > 目标：把 **Piil 聊天页（对话模式 + Agent 模式）+ 官网 + 自动更新 + 真实模型同源代理** 完整部署到 Cloudflare。
 >
-> 这是一份**你手动在 Cloudflare 控制台操作**的保姆级教程。我没有你的 Cloudflare 账号权限，**不会也不能替你创建 Worker、配置 Secret、添加绑定、部署 Pages 或上传任何线上文件**；请照着步骤逐项操作并勾选。
+> 本指南按**手动在 Cloudflare 控制台操作**的顺序编写，可用于复现或后续调整。2026-12-27 已在用户设备码授权下由 AI 完成方案 A 的线上部署（Worker `piil-api-proxy`、Secret、Service Binding、Pages Function / `_routes.json`、`checkupdate.json`、GitHub Releases 安装包均已上线，详见根目录 `README.md` §7）；本文件保留作完整操作手册。
 >
 > 控制台的中文 / 英文名称随版本略有差异，文中用「中文（English）」标出，位置和含义一致，以你界面实际显示为准。
 
 ---
 
+> **1.4.2 变更（先看）**：Agent 模式收敛为客户端专属（网页端 `/Piil/chat.html` 只有对话模式 + 左上角「下载客户端」，不加载 `agent-mode.js`；桌面/Android 客户端隐藏下载入口并启用 Agent）；Windows 安装包走 GitHub Release `v1.4.2`，Android APK 为 `/Piil/download/Piil-1.4.2-android.apk`；`checkupdate.json` 已升 1.4.2。
+>
 > **1.4.1 路径变更（先看）**：站点现为 `/Piil/` = 官网（`index.html`）、`/Piil/chat.html` = 聊天页、`/Piil/official(.html)` = 旧官网跳转页；客户端直接打开 `/Piil/chat.html`；聊天页左上角「下载客户端」在客户端内自动隐藏。下文若出现「`index.html` 是聊天页 / `official.html` 是官网」的旧描述（1.4.0 时期），以本说明与 §0.2 表格为准；Worker / Secret / 绑定 / checkupdate / Releases / 域名等步骤均不变。
 
 ## 0. 部署全貌
