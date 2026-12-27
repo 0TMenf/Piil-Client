@@ -5,18 +5,18 @@
  * 开发/训练方：Pinkoc · https://www.pinkoc.top
  *
  * 职责：
- * 1. 以本地静态资源方式加载原始聊天页面 renderer/index.html（不修改原页面）
+ * 1. 从官方页面 https://www.pinkoc.top/Piil/index.html 加载聊天界面（对话模式与 Agent 模式随线上版本实时更新）
  * 2. 窗口标题 / 尺寸 / 背景色 / 图标
- * 3. 外部链接交给系统浏览器；api-service.html 在应用内新窗口打开
+ * 3. 官方域名内页面在应用内加载；其它外部链接交给系统浏览器；api-service.html 在应用内新窗口打开
  * 4. 启动时自动检查更新（5 秒超时、禁用缓存、语义化版本比较）
  * 5. 安全设置（contextIsolation、禁用 nodeIntegration、沙箱、权限拒绝）
  * 6. 快捷键 Ctrl+W / Ctrl+R / F12（开发模式）、系统托盘
+ * 7. 官方页面加载失败（网络错误或 HTTP 4xx/5xx）时显示本地错误页并可重试，不回退到旧页面
  */
 
 const { app, BrowserWindow, Menu, Tray, dialog, ipcMain, nativeImage, session, shell } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
-const { fileURLToPath } = require('node:url');
 
 const {
   APP_NAME,
@@ -26,13 +26,22 @@ const {
   fetchJsonWithTimeout,
   normalizeUpdateInfo,
 } = require('./update-core');
+const {
+  OFFICIAL_PAGE_URL,
+  API_PAGE_URL,
+  isHttpUrl,
+  isOfficialUrl,
+  isApiPageUrl,
+} = require('./url-policy');
 
 const RENDERER_DIR = path.join(__dirname, 'renderer');
-const MAIN_PAGE = path.join(RENDERER_DIR, 'index.html');
-const API_PAGE_NAME = 'api-service.html';
 const UPDATE_PAGE = path.join(RENDERER_DIR, 'update.html');
+const LOAD_ERROR_PAGE = path.join(RENDERER_DIR, 'load-error.html');
 const ICON_PATH = path.join(__dirname, 'assets', 'icon.ico');
 const TRAY_ICON_PATH = path.join(__dirname, 'assets', 'tray.png');
+
+// 正式运行加载官方页面；PIIL_PAGE_URL 仅用于本地联调/自动化验证
+const MAIN_PAGE_URL = process.env.PIIL_PAGE_URL || OFFICIAL_PAGE_URL;
 
 // 仅用于本地联调/自动化验证；正式运行使用默认地址
 const UPDATE_URL = process.env.PIIL_UPDATE_URL || DEFAULT_UPDATE_URL;
@@ -140,10 +149,8 @@ function hardenSession() {
 /** 仅允许 http/https 外部链接，并交给系统默认浏览器打开 */
 function openExternalUrl(urlString) {
   try {
+    if (!isHttpUrl(urlString)) return Promise.resolve(false);
     const target = new URL(String(urlString));
-    if (target.protocol !== 'https:' && target.protocol !== 'http:') {
-      return Promise.resolve(false);
-    }
     return shell.openExternal(target.toString())
       .then(() => true)
       .catch((err) => {
@@ -155,36 +162,18 @@ function openExternalUrl(urlString) {
   }
 }
 
-/** 将 URL 解析为 renderer 目录内的本地文件；不在目录内或非 file 协议返回 null */
-function toLocalRendererFile(urlString) {
-  try {
-    const parsed = new URL(urlString);
-    if (parsed.protocol !== 'file:') return null;
-    parsed.search = '';
-    parsed.hash = '';
-    const filePath = fileURLToPath(parsed);
-    const relative = path.relative(RENDERER_DIR, filePath);
-    if (!relative || relative.startsWith('..') || path.isAbsolute(relative)) return null;
-    return filePath;
-  } catch (err) {
-    return null;
-  }
-}
-
 /**
  * 导航策略：
- * - 本地 renderer 文件：放行；主窗口中点击 api-service.html 时改为应用内新窗口打开
- * - 其它一切 URL（https://www.pinkoc.top、target="_blank" 等）：交给系统浏览器
+ * - 官方域名内页面（https://www.pinkoc.top / https://pinkoc.top）：在应用窗口内加载
+ * - api-service 页面：主窗口中点击时改为应用内新窗口打开；target="_blank" / window.open 同样处理
+ * - 其它 http/https 链接（含 target="_blank"）与其它协议：交给系统浏览器 / 不打开
  */
 function attachNavigationPolicy(win, { isMain }) {
   const webContents = win.webContents;
 
   webContents.setWindowOpenHandler(({ url }) => {
-    const localFile = toLocalRendererFile(url);
-    if (localFile) {
-      if (path.basename(localFile).toLowerCase() === API_PAGE_NAME) {
-        openApiWindow(localFile);
-      }
+    if (isApiPageUrl(url)) {
+      openApiWindow();
       return { action: 'deny' };
     }
     openExternalUrl(url);
@@ -192,14 +181,14 @@ function attachNavigationPolicy(win, { isMain }) {
   });
 
   webContents.on('will-navigate', (event, url) => {
-    const localFile = toLocalRendererFile(url);
-    if (localFile) {
-      if (isMain && path.basename(localFile).toLowerCase() === API_PAGE_NAME) {
+    if (isApiPageUrl(url)) {
+      if (isMain) {
         event.preventDefault();
-        openApiWindow(localFile);
+        openApiWindow();
       }
       return;
     }
+    if (isOfficialUrl(url)) return;
     event.preventDefault();
     openExternalUrl(url);
   });
@@ -255,6 +244,49 @@ function attachWindowShortcuts(win, { isUpdate = false } = {}) {
 /* 窗口                                                                */
 /* ------------------------------------------------------------------ */
 
+/**
+ * 加载官方页面；失败时不回退到本地旧页面，而是显示本地 load-error.html（可点击重试）。
+ * 触发条件：网络错误（did-fail-load，忽略 ERR_ABORTED）或 HTTP 状态码 >= 400（did-navigate）。
+ */
+function loadRemotePage(win, targetUrl) {
+  if (!win || win.isDestroyed()) return;
+  win.__piilErrorShowing = false;
+  win.__piilTargetUrl = targetUrl;
+  win.loadURL(targetUrl).catch((err) => {
+    logUpdate(`加载页面异常（${targetUrl}）：${err && err.message ? err.message : String(err)}`);
+  });
+}
+
+function loadErrorPage(win, targetUrl, code, description) {
+  if (!win || win.isDestroyed()) return;
+  if (win.__piilErrorShowing) return;
+  win.__piilErrorShowing = true;
+  win.__piilTargetUrl = targetUrl;
+  logUpdate(`加载页面失败（${targetUrl}）：${description || '网络错误'}（code=${code}）`);
+  win.loadFile(LOAD_ERROR_PAGE, {
+    query: {
+      code: String(code || ''),
+      desc: String(description || ''),
+      url: String(targetUrl || ''),
+    },
+  }).catch((err) => {
+    logUpdate(`加载错误页失败：${err.message}`);
+  });
+}
+
+function attachLoadErrorPolicy(win, targetUrl) {
+  const webContents = win.webContents;
+  webContents.on('did-fail-load', (_event, errorCode, errorDescription, _validatedURL, isMainFrame) => {
+    if (!isMainFrame || errorCode === -3) return;
+    loadErrorPage(win, targetUrl, errorCode, errorDescription);
+  });
+  webContents.on('did-navigate', (_event, _url, httpResponseCode) => {
+    if (typeof httpResponseCode === 'number' && httpResponseCode >= 400) {
+      loadErrorPage(win, targetUrl, httpResponseCode, `HTTP ${httpResponseCode}`);
+    }
+  });
+}
+
 function createMainWindow() {
   mainWindow = new BrowserWindow({
     width: MAIN_WIDTH,
@@ -273,6 +305,7 @@ function createMainWindow() {
   applyWindowsAppDetails(mainWindow);
   attachWindowShortcuts(mainWindow);
   attachNavigationPolicy(mainWindow, { isMain: true });
+  attachLoadErrorPolicy(mainWindow, MAIN_PAGE_URL);
   setupCaptureHook(mainWindow, 'main.png');
 
   mainWindow.once('ready-to-show', () => {
@@ -291,13 +324,13 @@ function createMainWindow() {
     mainWindow = null;
   });
 
-  mainWindow.loadFile(MAIN_PAGE);
+  loadRemotePage(mainWindow, MAIN_PAGE_URL);
 }
 
-/** api-service.html：应用内新窗口打开（同页面已打开时聚焦已有窗口） */
-function openApiWindow(filePath) {
+/** api-service.html：从官方页面在应用内新窗口打开（同页面已打开时聚焦已有窗口） */
+function openApiWindow() {
   for (const win of apiWindows) {
-    if (!win.isDestroyed() && win.__piilPage === filePath) {
+    if (!win.isDestroyed() && win.__piilPage === API_PAGE_URL) {
       win.show();
       win.focus();
       return win;
@@ -317,16 +350,17 @@ function openApiWindow(filePath) {
     webPreferences: baseWebPreferences('preload.js'),
   });
 
-  win.__piilPage = filePath;
+  win.__piilPage = API_PAGE_URL;
   win.setMenuBarVisibility(false);
   applyWindowsAppDetails(win);
   apiWindows.add(win);
   attachWindowShortcuts(win);
   attachNavigationPolicy(win, { isMain: false });
+  attachLoadErrorPolicy(win, API_PAGE_URL);
 
   win.once('ready-to-show', () => win.show());
   win.on('closed', () => apiWindows.delete(win));
-  win.loadFile(filePath);
+  loadRemotePage(win, API_PAGE_URL);
   return win;
 }
 
@@ -453,6 +487,14 @@ function registerIpc() {
   }));
 
   ipcMain.handle('app:open-external', (_event, url) => openExternalUrl(String(url || '')));
+
+  // 加载错误页「重试」：重新加载该窗口对应的官方页面（主窗口 → index.html，API 窗口 → api-service.html）
+  ipcMain.handle('app:retry-load', (event) => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    if (!win || win.isDestroyed()) return false;
+    loadRemotePage(win, win.__piilTargetUrl || MAIN_PAGE_URL);
+    return true;
+  });
 
   // Agent 工具 read_local_file：由用户在系统文件选择器中主动选择文本文件后读取
   ipcMain.handle('app:read-local-file', async (event) => {

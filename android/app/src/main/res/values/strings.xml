@@ -8,4 +8,12 @@
     <string name="update_force_banner">此版本为强制更新，请完成更新后再继续使用 Piil。</string>
     <string name="update_version_arrow">→</string>
     <string name="update_logo_desc">Piil 图标</string>
+
+    <!-- 官方在线页面加载失败时的原生错误层 -->
+    <string name="load_logo_desc">Piil 图标</string>
+    <string name="load_failed_title">无法加载 Piil 在线页面</string>
+    <string name="load_failed_desc">Piil 需要从官方页面加载最新界面与真实模型接口，请检查网络连接后重试。</string>
+    <string name="load_failed_detail">错误信息：%1$s</string>
+    <string name="retry">重试</string>
+    <string name="retrying">正在重试…</string>
 </resources>

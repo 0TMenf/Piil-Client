@@ -11,7 +11,7 @@ const http = require('node:http');
 const https = require('node:https');
 
 const APP_NAME = 'Piil';
-const APP_VERSION = '1.3.0';
+const APP_VERSION = '1.4.0';
 const OFFICIAL_SITE = 'https://www.pinkoc.top';
 const DEFAULT_UPDATE_URL = 'https://www.pinkoc.top/Piil/checkupdate.json';
 const UPDATE_TIMEOUT_MS = 5000;

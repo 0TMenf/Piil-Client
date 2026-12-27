@@ -15,4 +15,6 @@ contextBridge.exposeInMainWorld('piilDesktop', Object.freeze({
   openExternal: (url) => ipcRenderer.invoke('app:open-external', String(url || '')),
   // Agent 工具 read_local_file：弹出系统文件选择器，读取用户主动选择的文本文件
   readLocalFile: () => ipcRenderer.invoke('app:read-local-file'),
+  // 加载失败页「重试」：重新加载官方页面
+  retryLoad: () => ipcRenderer.invoke('app:retry-load'),
 }));

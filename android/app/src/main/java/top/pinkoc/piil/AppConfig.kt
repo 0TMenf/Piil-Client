@@ -8,10 +8,16 @@ package top.pinkoc.piil
  */
 object AppConfig {
     const val APP_NAME = "Piil"
-    const val APP_VERSION = "1.3.0"
+    const val APP_VERSION = "1.4.0"
     const val OFFICIAL_SITE = "https://www.pinkoc.top"
+
+    /** 对话界面（含对话模式与 Agent 模式）统一从官方在线页面加载，不再内嵌本地页面 */
+    const val OFFICIAL_PAGE_URL = "https://www.pinkoc.top/Piil/index.html"
+
+    /** 允许在 WebView 内加载的官方域名（仅 https） */
+    val OFFICIAL_HOSTS = setOf("www.pinkoc.top", "pinkoc.top")
+
     const val UPDATE_URL = "https://www.pinkoc.top/Piil/checkupdate.json"
     const val UPDATE_TIMEOUT_MS = 5000
-    const val LOCAL_PAGE = "file:///android_asset/index.html"
     const val LOG_TAG = "PiilUpdate"
 }

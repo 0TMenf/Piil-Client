@@ -2,7 +2,7 @@
 
 /**
  * 本地模拟更新接口，用于联调与自动化验证更新弹窗：
- *   node scripts/mock-update-server.js [port=8765] [force=0|1] [version=1.4.0]
+ *   node scripts/mock-update-server.js [port=8765] [force=0|1] [version=1.5.0]
  * 然后在另一个终端：
  *   set PIIL_UPDATE_URL=http://127.0.0.1:8765/checkupdate.json
  *   npm start
@@ -12,7 +12,7 @@ const http = require('node:http');
 
 const port = Number(process.argv[2] || 8765);
 const force = process.argv[3] === '1';
-const version = process.argv[4] || '1.4.0';
+const version = process.argv[4] || '1.5.0';
 
 const payload = {
   version_name: `Piil ${version}`,

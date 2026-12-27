@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Piil · 无法加载页面</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #181818;
+      --card: #242424;
+      --card-soft: #2b2b2b;
+      --border: #3d3d3d;
+      --text: #f0f0f0;
+      --text-muted: #9a9a9a;
+      --accent: #8ec5ff;
+      --accent-text: #141414;
+      --danger: #ff6b6b;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+
+    html, body {
+      height: 100%;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 32px;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 480px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 32px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+      text-align: center;
+    }
+
+    .logo {
+      width: 64px;
+      height: 64px;
+      border-radius: 16px;
+      object-fit: contain;
+      background: var(--card-soft);
+      padding: 8px;
+    }
+
+    .logo[hidden] {
+      display: none;
+    }
+
+    h1 {
+      font-size: 16px;
+      font-weight: 600;
+      line-height: 1.5;
+    }
+
+    .desc {
+      font-size: 14px;
+      line-height: 1.6;
+      color: var(--text-muted);
+    }
+
+    .target {
+      width: 100%;
+      background: var(--card-soft);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 8px 16px;
+      font-size: 12px;
+      line-height: 1.5;
+      color: var(--accent);
+      word-break: break-all;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    .detail {
+      font-size: 12px;
+      line-height: 1.5;
+      color: var(--danger);
+      min-height: 16px;
+    }
+
+    .detail[hidden] {
+      display: none;
+    }
+
+    .retry-btn {
+      width: 100%;
+      height: 32px;
+      margin-top: 8px;
+      padding: 0 24px;
+      border-radius: 16px;
+      border: 1px solid var(--accent);
+      background: var(--accent);
+      color: var(--accent-text);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.15s, transform 0.15s;
+    }
+
+    .retry-btn:hover {
+      opacity: 0.9;
+    }
+
+    .retry-btn:active {
+      transform: translateY(1px);
+    }
+
+    .retry-btn:disabled {
+      opacity: 0.6;
+      cursor: default;
+    }
+
+    .hint {
+      font-size: 12px;
+      line-height: 1.5;
+      color: var(--text-muted);
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <img class="logo" id="logo" src="https://www.pinkoc.top/logo.png" alt="Piil" referrerpolicy="no-referrer" />
+    <h1>无法加载 Piil 在线页面</h1>
+    <p class="desc">Piil 需要从官方页面加载最新界面与真实模型接口，请检查网络连接后重试。</p>
+    <p class="target" id="targetUrl">https://www.pinkoc.top/Piil/index.html</p>
+    <p class="detail" id="errorDetail" hidden></p>
+    <button class="retry-btn" id="retryBtn" type="button">重试</button>
+    <p class="hint">若持续失败，可稍后再试或访问 https://www.pinkoc.top 了解 Piil。</p>
+  </main>
+
+  <script>
+    (function () {
+      var params = new URLSearchParams(window.location.search);
+      var code = params.get('code') || '';
+      var desc = params.get('desc') || '';
+      var target = params.get('url') || 'https://www.pinkoc.top/Piil/index.html';
+
+      var targetEl = document.getElementById('targetUrl');
+      var detailEl = document.getElementById('errorDetail');
+      var logoEl = document.getElementById('logo');
+      var retryBtn = document.getElementById('retryBtn');
+
+      if (targetEl) targetEl.textContent = target;
+
+      var detailText = [code, desc].filter(Boolean).join(' · ');
+      if (detailEl && detailText) {
+        detailEl.hidden = false;
+        detailEl.textContent = '错误信息：' + detailText;
+      }
+
+      if (logoEl) {
+        logoEl.addEventListener('error', function () {
+          logoEl.hidden = true;
+        });
+      }
+
+      if (!retryBtn) return;
+      retryBtn.addEventListener('click', function () {
+        if (!window.piilDesktop || typeof window.piilDesktop.retryLoad !== 'function') return;
+        retryBtn.disabled = true;
+        retryBtn.textContent = '正在重试…';
+        window.piilDesktop.retryLoad().catch(function () {});
+        // 若重试未触发页面切换（极端情况），8 秒后恢复按钮
+        setTimeout(function () {
+          retryBtn.disabled = false;
+          retryBtn.textContent = '重试';
+        }, 8000);
+      });
+    })();
+  </script>
+</body>
+</html>
