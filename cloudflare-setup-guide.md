@@ -475,7 +475,7 @@ Cloudflare Pages 限制（Free 及以上都一样）：**单个文件最大 25 M
 7. **以后换新安装包**：直接把新文件名（如 `Piil-1.5.0-win-x64-setup.exe`）上传到 R2 桶根即可；路由是通配 `/Piil/download/*`，**不用重新部署 Worker**；但 Pages 的 `_headers`/部署不需要动，`checkupdate.json` 里把下载链接改成新文件名并重新部署即可。
 8. **注意**：Android APK 已放在 Pages 的 `Piil/download/`；Worker 路由的优先级高于 Pages 静态文件，如果你把同名 APK 也放进 R2，实际会由 Worker 返回 R2 的那份——**同一个文件名只在一个地方放**，避免两处版本不一致。
 
-### 8.3 方案 W2：GitHub Releases（不绑卡、最省事，但要改链接）
+### 8.3 方案 W2：GitHub Releases（不绑卡、最省事，但要改链接）—— ✅ 本项目 2026-12-27 已采用此方案
 
 适合：不想开通 R2 / 不想绑支付方式。
 
@@ -491,6 +491,7 @@ Cloudflare Pages 限制（Free 及以上都一样）：**单个文件最大 25 M
    - 重新执行第 2~3 步的构建与部署。
 7. 验证：`curl -sS -I -L <Releases 地址>` 最终 `200`，下载下来的大小为 82,089,214 字节。
 8. 提醒：用 W2 时，`https://www.pinkoc.top/Piil/download/Piil-1.4.0-win-x64-setup.exe` 在 Pages 上不存在，访问会返回主站 HTML（200）；所以 JSON 与 `official.html` 的兜底链接必须同时改掉，别让用户点到旧地址。
+9. **本项目实际结果（2026-12-27）**：Release `v1.4.0` 已创建，资产 `Piil-1.4.0-win-x64-setup.exe`（82,089,214 字节）与 `.blockmap`；`checkupdate.json`、`official.html`（`FALLBACK.windows` 与 `heroWin` / `winDownload` 两处 href）以及 PinWeb 副本均已改为 `https://github.com/0TMenf/Piil-Client/releases/download/v1.4.0/Piil-1.4.0-win-x64-setup.exe`。以后发 1.5.0 时按同样方式新建 Release 并更新链接。
 
 ---
 

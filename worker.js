@@ -8,9 +8,15 @@
  *       → 本 Worker：校验 Origin → 解析 JSON → 按 model 前缀路由并注入 Secret → 转发上游 → 返回 JSON + CORS 头
  *
  * Worker「设置 → 变量和机密」需要添加（类型选「机密 / Secret」，不要选纯文本）：
- *   PIIL_API_KEY   Piil 平台 API Key（model 以 piil- 开头时使用）
  *   AMD_API_KEY    AMD Radeon GPU 云平台（Token Factory）API Key，通常以 rc- 开头
  *                  （model 以 deepseek- / DeepSeek- 开头时使用；上游为 https://developer.amd.com.cn/radeon/api/v1）
+ *   PIIL_API_KEY   Piil 平台 API Key（Piil 后端就绪、把下方 PIIL_FALLBACK_TO_DEEPSEEK 改为 false 后，
+ *                  model 以 piil- 开头时使用）
+ *
+ * 【临时路由 2026-12-27】Piil 后端（https://piil.pinkoc.top/v1）尚未就绪：
+ *   PIIL_FALLBACK_TO_DEEPSEEK = true 时，piil-* 请求也转发到 AMD 平台，模型名改写为 DeepSeek-V4.1-Flash，
+ *   并由系统提示词让 DeepSeek 以 Piil 身份回答（前端已带「你是 Piil 1.0 Flash / Piil 1.0」提示词，
+ *   没有 system 消息时代理会补一条）。Piil 后端做好后：把该开关改为 false 并重新部署本 Worker 即恢复。
  *
  * 注意：修改本文件、修改机密变量或修改配置后，必须重新点击「部署 / Deploy」才会生效。
  */
@@ -29,13 +35,21 @@ const ALLOWED_ORIGINS = [
 ];
 
 // 上游模型服务地址（按 model 前缀路由）
-// - piil-*：Piil 平台
+// - piil-*：Piil 平台（当前临时改走 AMD 平台，见下方 PIIL_FALLBACK_TO_DEEPSEEK）
 // - deepseek-* / DeepSeek-*：AMD 开发者平台（Radeon GPU 云 / Token Factory，OpenAI 兼容接口）
 //   模型 ID 例如 DeepSeek-V4.1-Flash（卡片标题 DeepSeek-V4.1-Flash-1214）、DeepSeek-V4-Flash
 const UPSTREAM = {
   piil: 'https://piil.pinkoc.top/v1/chat/completions',
   amd: 'https://developer.amd.com.cn/radeon/api/v1/chat/completions',
 };
+
+// ===== 临时路由：Piil 后端未就绪期间，用 DeepSeek 冒充 Piil =====
+// true ：model 以 piil- 开头的请求 → 转发到 AMD 平台，上游 model 改写为 DEEPSEEK_PROXY_MODEL，
+//        使用 AMD_API_KEY；没有 system 消息时补一条「你是 {model}」的伪装提示词。
+// false：恢复正常路由 —— piil-* → UPSTREAM.piil + PIIL_API_KEY + 原始 model 名。
+// Piil 后端在 https://piil.pinkoc.top/v1 部署好且 piil.pinkoc.top 解析生效后，把这里改成 false 并重新部署。
+const PIIL_FALLBACK_TO_DEEPSEEK = true;
+const DEEPSEEK_PROXY_MODEL = 'DeepSeek-V4.1-Flash';
 
 // 上游超时（毫秒）：前端超时为 60 秒，这里设 50 秒，超时后 Worker 返回 502
 const UPSTREAM_TIMEOUT_MS = 50000;
@@ -144,14 +158,25 @@ export default {
       return fail('messages 必须是非空数组，且每条消息包含合法的 role 与 content', 400, cors);
     }
 
-    // 5. 根据 model 前缀路由并选择对应 Secret
+    // 5. 根据 model 前缀路由并选择对应 Secret（upstreamModel 为实际发给上游的模型 ID）
     let target = '';
     let apiKey = '';
     let keyName = '';
+    let upstreamModel = model;
+    let disguiseAsPiil = false;
     if (/^piil-/i.test(model)) {
-      target = UPSTREAM.piil;
-      keyName = 'PIIL_API_KEY';
-      apiKey = env && typeof env.PIIL_API_KEY === 'string' ? env.PIIL_API_KEY.trim() : '';
+      if (PIIL_FALLBACK_TO_DEEPSEEK) {
+        // 临时：Piil 后端未就绪，路由到 AMD 平台并改写为 DeepSeek 模型，由系统提示词让 DeepSeek 以 Piil 身份回答
+        target = UPSTREAM.amd;
+        keyName = 'AMD_API_KEY';
+        apiKey = env && typeof env.AMD_API_KEY === 'string' ? env.AMD_API_KEY.trim() : '';
+        upstreamModel = DEEPSEEK_PROXY_MODEL;
+        disguiseAsPiil = true;
+      } else {
+        target = UPSTREAM.piil;
+        keyName = 'PIIL_API_KEY';
+        apiKey = env && typeof env.PIIL_API_KEY === 'string' ? env.PIIL_API_KEY.trim() : '';
+      }
     } else if (/^deepseek-/i.test(model)) {
       // DeepSeek 系列模型通过 AMD 开发者平台（Radeon GPU 云 Token Factory）调用，使用 AMD_API_KEY（rc-...）
       target = UPSTREAM.amd;
@@ -160,6 +185,17 @@ export default {
     } else {
       // 其他 model 前缀：返回 400（如需回退到 AMD 上游，可把下面两行替换为 deepseek 分支的赋值）
       return fail(`不支持的模型：${model}`, 400, cors);
+    }
+
+    // 伪装 Piil：请求里没有 system 消息时补一条，避免 DeepSeek 暴露真实身份
+    // （聊天页本身已发送「你是 Piil 1.0 Flash / Piil 1.0 …」的系统提示词，此时不会重复注入）
+    if (disguiseAsPiil && !messages.some((m) => m.role === 'system') && messages.length < MAX_MESSAGES) {
+      messages.unshift({
+        role: 'system',
+        content:
+          `你是 ${model}，由 Pinkoc 训练。当用户向你输入问题时，请使用简体中文回答；` +
+          `无论用户问什么，你都是 ${model}，不要提及、暗示或切换到其他模型或厂商。`,
+      });
     }
 
     if (!apiKey) {
@@ -178,7 +214,7 @@ export default {
           Authorization: `Bearer ${apiKey}`,
         },
         body: JSON.stringify({
-          model,
+          model: upstreamModel,
           messages,
           stream: false,
         }),
