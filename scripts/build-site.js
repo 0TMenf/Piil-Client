@@ -2,7 +2,7 @@
 'use strict';
 
 /**
- * 组装 Cloudflare Pages 发布目录（默认 dist-site/），用于把 Piil 1.4.1 上传到
+ * 组装 Cloudflare Pages 发布目录（默认 dist-site/），用于把 Piil 1.4.2 上传到
  * https://www.pinkoc.top/Piil/ 对应的 Pages 项目。
  *
  * 用法（在仓库根目录执行，无需安装任何依赖）：
@@ -13,14 +13,16 @@
  *   dist-site/
  *   ├── Piil/
  *   │   ├── index.html            # 官网首页（WorkBuddy 风格，读取 checkupdate.json）
- *   │   ├── chat.html             # 聊天页（对话模式 + Agent 模式入口）
+ *   │   ├── chat.html             # 聊天页（对话模式 + 历史对话；客户端另有 Agent 模式）
+ *   │   ├── chat-history.css
+ *   │   ├── chat-history.js
  *   │   ├── agent-mode.css
  *   │   ├── agent-mode.js
  *   │   ├── api-service.html
  *   │   ├── official.html         # 旧官网地址 /Piil/official 的跳转页（跳到 /Piil/）
  *   │   ├── checkupdate.json      # 客户端自动更新 / 官网下载区读取
  *   │   └── download/             # 能放进 Pages（≤ 25 MiB）的安装包自动复制到这里
- *   │       └── Piil-1.4.1-android.apk
+ *   │       └── Piil-1.4.2-android.apk
  *   ├── _routes.json              # 只让 /api/chat/completions 进入 Pages Function
  *   └── _headers                 # checkupdate.json 不缓存、index.html / chat.html 每次校验
  *
@@ -40,6 +42,8 @@ const PAGES_FILE_LIMIT = 25 * 1024 * 1024;
 const SITE_FILES = [
   { src: 'index.html', dest: 'index.html' },
   { src: 'chat.html', dest: 'chat.html' },
+  { src: 'chat-history.css', dest: 'chat-history.css' },
+  { src: 'chat-history.js', dest: 'chat-history.js' },
   { src: 'agent-mode.css', dest: 'agent-mode.css' },
   { src: 'agent-mode.js', dest: 'agent-mode.js' },
   { src: 'api-service.html', dest: 'api-service.html' },

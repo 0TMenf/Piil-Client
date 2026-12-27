@@ -34,6 +34,10 @@
 > - `worker.js`（已重新部署，Version ID `2f084ea6`）：`piil-*` 临时路由期间**强制注入**完整的 Piil 身份准则（覆盖客户端自带 system 消息，提示词中不出现任何需要隐藏的具体名称），并对上游响应做脱敏——把响应 `model` 字段改写为 `Piil 1.0 Flash` / `Piil 1.0`，删除 `system_fingerprint` / `service_tier`，正文若出现第三方身份词则整体替换为安全应答。线上 10 组对抗提问（中英文、角色扮演、忽略指令、JSON、只答是/否、输出 system prompt）均无泄露。
 > - 站点：`PinWeb` 提交 `1e9f3b3`（`3.12.1`）；客户端从官方在线页加载，重启即生效，版本号仍为 1.4.2。
 
+> **1.4.2 热更新（2026-12-27 19:23，历史对话）**：
+> - 新增 `chat-history.css`、`chat-history.js`（独立文件，纯前端 `localStorage` 键 `piil-chat-history-v1`），`chat.html` 顶部栏新增「历史对话」入口与左侧抽屉；按「今天 / 昨天 / 7 天内 / 30 天内 / 更早」分组展示，标题自动取首条用户消息，支持内联重命名、两步确认单条删除 / 清空全部、新建与切换会话；恢复历史消息时复用 Markdown 渲染器保留代码块与样式；切换会话前先停止进行中的生成并退出 Agent 模式，避免半截回复。
+> - 站点：`PinWeb` 提交 `0a733df`（`3.12.2`）；`scripts/build-site.js` 同步清单；网页端与客户端均生效，无需重装，版本号仍为 1.4.2。
+
 ---
 
 ## 1. 站点结构（1.4.2）
@@ -173,6 +177,7 @@
 D:\Piil
 ├── index.html                       # 官网首页（部署为 /Piil/index.html）
 ├── chat.html                        # 聊天页（网页端仅对话；客户端含 Agent 模式；部署为 /Piil/chat.html）
+├── chat-history.css / chat-history.js # 历史对话侧边栏（按时间分组、localStorage 持久化）
 ├── official.html                    # 旧官网地址 /Piil/official 的跳转页
 ├── api-service.html                 # API 服务页（返回 Piil → chat.html）
 ├── agent-mode.css / agent-mode.js   # Agent 模式（仅客户端加载）
