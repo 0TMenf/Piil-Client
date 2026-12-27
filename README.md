@@ -20,9 +20,9 @@
 
 ## 0. 1.4.0 变更摘要
 
-1. **对话模式接入真实模型（同源 Worker 代理）**：`Piil 1.0 Flash`、`Piil 1.0`、`DeepSeek V4.1-Flash 1214` 不再使用假等待，统一请求同源 `POST /api/chat/completions`（`const WORKER_API_BASE = '/api';`）。API Key 只存在 Cloudflare Worker 的 Secret 中（`PIIL_API_KEY` / `DEEPSEEK_API_KEY`），前端代码与请求头中**不出现任何 Key**，也不直连上游域名。
+1. **对话模式接入真实模型（同源 Worker 代理）**：`Piil 1.0 Flash`、`Piil 1.0`、`DeepSeek V4.1-Flash 1214` 不再使用假等待，统一请求同源 `POST /api/chat/completions`（`const WORKER_API_BASE = '/api';`）。API Key 只存在 Cloudflare Worker 的 Secret 中（`PIIL_API_KEY` / `AMD_API_KEY`），前端代码与请求头中**不出现任何 Key**，也不直连上游域名。
 2. **Cloudflare 架构（需你手动部署，见 `cloudflare-setup-guide.md`）**：
-   `浏览器 → Pages Function functions/api/chat/completions.js →（Service Binding 变量名 CHAT_WORKER）→ Worker piil-api-proxy（worker.js）→ Piil / DeepSeek 上游`。Worker 校验 `Origin` 白名单，`piil-*` 走 `https://piil.pinkoc.top/v1/chat/completions`（`PIIL_API_KEY`），`deepseek-*` 走 `https://api.deepseek.com/v1/chat/completions`（`DEEPSEEK_API_KEY`）。
+   `浏览器 → Pages Function functions/api/chat/completions.js →（Service Binding 变量名 CHAT_WORKER）→ Worker piil-api-proxy（worker.js）→ Piil / AMD 开发者平台上游`。Worker 校验 `Origin` 白名单：`piil-*` 走 `https://piil.pinkoc.top/v1/chat/completions`（`PIIL_API_KEY`）；`deepseek-*` / `DeepSeek-*` 走 **AMD 开发者平台** `https://developer.amd.com.cn/radeon/api/v1/chat/completions`（`AMD_API_KEY`，Token Factory 的 `rc-...` Key）；模型 ID 例如 `DeepSeek-V4.1-Flash`（卡片标题 `DeepSeek-V4.1-Flash-1214`）。
 3. **客户端改为加载官方在线页面**：Windows 与 Android 都直接加载 `https://www.pinkoc.top/Piil/index.html`，**不再内嵌网页副本、加载失败不回退旧页面**；失败时显示错误界面并提供「重试」。之后更新聊天页 / Agent 模式只需上传线上文件，无需重新打包客户端（原生壳改动除外）。
 4. **导航与桥接收紧**：仅官方域名 https 页面在应用内加载；其它外链走系统浏览器；Android `allowFileAccess=false`、`file://` 全部拦截；`api-service.html` 在 Windows 仍为应用内新窗口（加载线上地址）。
 5. **官网、版本号同步**：`official.html` 链接改绝对地址、静态回退升至 `1.4.0`；Windows `1.4.0`、Android `1.4.0`（`versionCode 10400`）；移除 `desktop/scripts/sync-web.js` 与两端本地页面副本。
@@ -44,8 +44,8 @@
        └─ Pages Function：functions/api/chat/completions.js
             └─ Service Binding（env.CHAT_WORKER）→ Worker piil-api-proxy（worker.js）
                  ├─ 校验 Origin 白名单（ALLOWED_ORIGINS）
-                 ├─ model 以 piil-* 开头     → https://piil.pinkoc.top/v1/chat/completions  + PIIL_API_KEY
-                 └─ model 以 deepseek-* 开头 → https://api.deepseek.com/v1/chat/completions + DEEPSEEK_API_KEY
+                 ├─ model 以 piil-* 开头（不区分大小写）          → https://piil.pinkoc.top/v1/chat/completions  + PIIL_API_KEY
+                 └─ model 以 deepseek-* / DeepSeek-* 开头（不区分大小写）→ https://developer.amd.com.cn/radeon/api/v1/chat/completions + AMD_API_KEY
                       └─ 返回 JSON { choices: [{ message: { role: "assistant", content: "..." } }] }
 ```
 
@@ -57,7 +57,7 @@
 | --- | --- | --- | --- |
 | `Piil 1.0 Flash`（默认选中） | `data-worker-model="piil-1.0-flash"` | `POST /api/chat/completions` | 初始 `currentWorkerModel = 'piil-1.0-flash'`，不点模型直接发送也走 Worker |
 | `Piil 1.0` | `data-worker-model="piil-1.0"` | `POST /api/chat/completions` | |
-| `DeepSeek V4.1-Flash 1214` | `data-worker-model="deepseek-chat"` | `POST /api/chat/completions` | 推理档位显示 `Low / High / Max`（默认 Low） |
+| `DeepSeek V4.1-Flash 1214` | `data-worker-model="DeepSeek-V4.1-Flash"` | `POST /api/chat/completions` | AMD 开发者平台模型 ID（卡片标题 `DeepSeek-V4.1-Flash-1214`，别名也可用）；推理档位显示 `Low / High / Max`（默认 Low） |
 | `Pollinations OpenAI` | `data-api-model="openai"` | `https://text.pollinations.ai/openai` | 保持原逻辑：`正在排队...`（42 秒）→ `正在请求...` → POST，失败 GET 兜底，可停止 |
 | `Pollinations Mistral` | `data-api-model="mistral"` | 同上 | 同上 |
 | `Pollinations Llama` | `data-api-model="llama"` | 同上 | 同上 |
@@ -71,20 +71,20 @@
   - 保留「正在思考... 0s」计时 UI（`.wait-timer` 每秒更新）。
 - Pollinations 分支（`fetchPollinationsReply`）未改动：先「正在排队...」42 秒 →「正在请求...」→ `https://text.pollinations.ai/openai`（同一中文系统提示词）→ 失败 GET 兜底；`stopGeneration` 可中断等待或请求。
 - 基线保留：深色 / 浅色（`html.light` / `body.light` + CSS 变量 + `color-scheme` 同步 + `localStorage` `piil-theme` try/catch + `window.togglePiilTheme()`）、间距 1/2/4/8/16/24/32px、无 Base64、图标 `https://www.pinkoc.top/logo.png`、顶部「主题切换 / 返回主站 / API 服务」、无左下角 `+`、保留联网搜索 / 模型按钮 / 推理徽标 / 发送停止按钮、推理程度下拉（Off / Low / Medium / High / Max / Ultra）、回车发送与 Shift+Enter 换行、单请求并发锁、生成中发送键变停止键、错误红色图标与随机文案、无 Fuck You 彩蛋、Agent 模式入口正常。
-- **前端不出现任何 API Key**，不直连 `api.deepseek.com` / `piil.pinkoc.top`，也不再有旧的 `/Piil/api/chat` 调用或前端域名拦截逻辑（域名验证改由 Worker 完成）。
+- **前端不出现任何 API Key**，不直连 `developer.amd.com.cn` / `piil.pinkoc.top`，也不再有旧的 `/Piil/api/chat` 调用或前端域名拦截逻辑（域名验证改由 Worker 完成）。
 
 ### 1.3 服务端与域名验证
 
 - **Worker `worker.js`**（名称建议 `piil-api-proxy`）：
   - `ALLOWED_ORIGINS` 在文件顶部清晰标注：`https://www.pinkoc.top`、`https://pinkoc.top`、`http://localhost:8788`、`http://127.0.0.1:8788`（可按需增删，如 Pages 预览域名 `*.pages.dev`）；
   - 处理 `OPTIONS` 预检（仅白名单来源返回 204 + CORS 头）；只接受 `POST`；`Origin` 不在白名单返回 `403`；
-  - 解析 JSON → 校验 `model` / `messages`（最多 24 条、单条 8000 字符、请求体 64 KB）→ 按前缀路由并读取 `env.PIIL_API_KEY` / `env.DEEPSEEK_API_KEY`；缺失密钥返回 `500`；未知前缀返回 `400`；
+  - 解析 JSON → 校验 `model` / `messages`（最多 24 条、单条 8000 字符、请求体 64 KB）→ 按前缀路由（`piil-*` 不区分大小写；`deepseek-*` / `DeepSeek-*` 不区分大小写）并读取 `env.PIIL_API_KEY` / `env.AMD_API_KEY`；缺失密钥返回 `500`；未知前缀返回 `400`；
   - 注入 `Authorization: Bearer <Secret>`，只转发 `model / messages / stream: false`；上游 50 秒超时；
   - 上游 401/403 → Worker 返回 `401`（不泄露上游正文与密钥）；其它上游非 2xx / 网络异常 / 超时 / 非 JSON / 空内容 → `502`；
   - 所有响应带 `Content-Type: application/json; charset=utf-8`、`Cache-Control: no-store`，白名单来源附带 CORS 头（`Access-Control-Allow-Origin` / `Allow-Methods: POST, OPTIONS` / `Allow-Headers: Content-Type` / `Vary: Origin`）。
 - **Pages Function `functions/api/chat/completions.js`**：`export async function onRequest(context) { const { request, env } = context; return env.CHAT_WORKER.fetch(request); }`，通过 Service Binding 内部调用 Worker，不暴露 Worker 公网地址。
 - **域名验证说明**：只能阻止其它网站在浏览器里直接调用（Origin 白名单），不是用户身份认证；真正保护 API 的是 Key 只存在 Worker Secret 中且不下发前端。更强防滥用可叠加 Cloudflare WAF 限流 / Turnstile。
-- **上线步骤见 [`cloudflare-setup-guide.md`](cloudflare-setup-guide.md)**（每一步的 Cloudflare 控制台入口、变量名、填什么值、改完必须重新部署、验证 curl 与排查表）。要点：① 创建 Worker `piil-api-proxy` 粘贴 `worker.js` 并部署；② 在 Worker 添加「机密」`PIIL_API_KEY`、`DEEPSEEK_API_KEY` 并重新部署；③ Pages 添加 Service Binding（变量名 `CHAT_WORKER`，服务 `piil-api-proxy`）；④ 把 `functions/api/chat/completions.js` 放到 Pages 项目根目录；⑤ 上传新版 `index.html` 到站点 `Piil/index.html`（与 `agent-mode.js`、`agent-mode.css`、`api-service.html` 同目录）；⑥ 重新部署 Pages 并验证。
+- **上线步骤见 [`cloudflare-setup-guide.md`](cloudflare-setup-guide.md)**（每一步的 Cloudflare 控制台入口、变量名、填什么值、改完必须重新部署、验证 curl 与排查表）。要点：① 创建 Worker `piil-api-proxy` 粘贴 `worker.js` 并部署；② 在 Worker 添加「机密」`PIIL_API_KEY`、`AMD_API_KEY`（AMD Token Factory 的 `rc-...` Key）并重新部署；③ Pages 添加 Service Binding（变量名 `CHAT_WORKER`，服务 `piil-api-proxy`）；④ 把 `functions/api/chat/completions.js` 放到 Pages 项目根目录；⑤ 上传新版 `index.html` 到站点 `Piil/index.html`（与 `agent-mode.js`、`agent-mode.css`、`api-service.html` 同目录）；⑥ 重新部署 Pages 并验证。
 - **当前线上状态**：`/Piil/` 仍是旧版 “Piil Chat” 页面（`/Piil/index.html` 308 → `/Piil/`），`/Piil/checkupdate.json` 仍返回首页 HTML；Cloudflare Worker / Function 尚未部署。**本次未上传任何线上文件、未操作 Cloudflare 账号**。
 
 ---
@@ -183,9 +183,9 @@
 **自动化测试（本次全部实际运行）**
 
 - `desktop` 单元测试：`npm test` → 更新核心 **22/22** + URL 策略 **6/6** = **28/28 通过**。
-- Cloudflare 代理单元测试：**20/20 通过** —— Worker：OPTIONS 预检（官方来源 204 + CORS 头 / 非白名单 403 无 ACAO）、缺少/伪造 Origin 403 且不调用上游、白名单（含裸域与本地调试地址）、`piil-*` → `https://piil.pinkoc.top/v1/chat/completions` + `Bearer PIIL_API_KEY`、`piil-1.0` 同路由、`deepseek-*` → `https://api.deepseek.com/v1/chat/completions` + `Bearer DEEPSEEK_API_KEY` 且强制 `stream: false`、未知模型 400、缺少 `PIIL_API_KEY` / `DEEPSEEK_API_KEY` → 500、非法 JSON / 非法 messages → 400、GET → 405、超 64KB → 413、上游 401 → Worker 401（不泄露上游正文/Key）、上游 500/429 → 502、网络异常 / 非 JSON / 空内容 → 502；Pages Function：`onRequest` 原样把 `request` 交给 `env.CHAT_WORKER.fetch`，与真实 Worker 组合可返回 200。
-- 新版 `index.html` 端到端（Electron + 本地 HTTP mock 提供 `/Piil/index.html` 与 `/api/chat/completions`）：**34/34 通过** —— 顶部栏 / 无 `+` 输入区 / 6 个模型与 `data-worker-model` / `data-api-model` 映射 / 初始推理 6 档；默认 `Piil 1.0 Flash` 直接发送即请求 `POST /api/chat/completions`，请求体逐字段匹配（`model: piil-1.0-flash`、system 提示词、user 文本、`stream: false`，无 `Authorization` 头）；`「正在思考... 0s」` 计时 UI；`Piil 1.0` → `piil-1.0`；`DeepSeek V4.1-Flash 1214` → `deepseek-chat`、系统提示词正确、换行转 `<p>`；停止后「已停止思考」不被迟到响应覆盖；并发锁；HTTP 500 / 空内容 / 非 JSON 均调用 `renderError`（红色图标 + 三选一随机文案）；Pollinations 仍先「正在排队...」→ 请求 `text.pollinations.ai/openai`（模型 `openai`、系统提示词正确）且不经过 Worker；浅色主题 `html/body.light` + `color-scheme: light` + `localStorage piil-theme` 刷新保持；Agent 模式可切换；页面无未捕获错误；静态检查无 Key、无 `api.deepseek.com` / `piil.pinkoc.top`、无旧接口、无彩蛋。
-- 打包版 `Piil.exe` 验证（本地模拟站点覆盖 `PIIL_PAGE_URL`，CDP）：**6/6 通过** —— 加载新版页面、标题 `Piil`、`PiilChatConfig.workerApiBase='/api'`、`piilDesktop.retryLoad/openExternal/readLocalFile` 桥接、选 DeepSeek 发送 → 请求 `POST /api/chat/completions`（`model: deepseek-chat`、`stream: false`、无 Authorization）→ 渲染 `<p>` 回复、Agent 模式可进入、关闭主窗口进程退出。
+- Cloudflare 代理单元测试（改为 AMD 上游后）：**12/12 通过** —— Worker：OPTIONS 预检（官方来源 204 + CORS / 非白名单 403）、非白名单 Origin 403 且不调用上游、`DeepSeek-V4.1-Flash` / 别名 `DeepSeek-V4.1-Flash-1214` / 小写 `deepseek-*` / `DeepSeek-V4-Flash` → `https://developer.amd.com.cn/radeon/api/v1/chat/completions` + `Bearer AMD_API_KEY` 且强制 `stream: false`、`piil-1.0-flash` → `https://piil.pinkoc.top/v1/chat/completions` + `Bearer PIIL_API_KEY`、缺少 `AMD_API_KEY` / `PIIL_API_KEY` → 500 并提示变量名、未知模型 400、上游 401 → Worker 401（提示 `AMD_API_KEY`、不泄露 Key）、上游 500 → 502；Pages Function：`onRequest` 经 `env.CHAT_WORKER.fetch` 转发，Service Binding 指向 Worker 后返回 200。（初版另一组 20 项测试覆盖 OPTIONS 细节、非法 JSON/messages、GET 405、超 64KB 413、网络异常/非 JSON/空内容等；改为 AMD 上游后回归 12/12。）
+- 新版 `index.html` 端到端（Electron + 本地 HTTP mock 提供 `/Piil/index.html` 与 `/api/chat/completions`）：初版 **34/34 通过**（基线 / 6 模型映射 / 计时 / 停止 / 并发锁 / 错误渲染 / Pollinations / 主题 / Agent 等）；改为 AMD 模型 ID 后回归 **4/4 通过** —— DeepSeek 选项与 `PiilChatConfig` 映射为 `DeepSeek-V4.1-Flash`、发送请求 `body.model=DeepSeek-V4.1-Flash`（system 提示词含界面模型名、`stream: false`、无 Authorization）、`Piil 1.0 Flash` 仍发 `piil-1.0-flash`、`index.html` 不含 `api.deepseek.com` / `developer.amd.com.cn` / `piil.pinkoc.top` / `deepseek-chat`。
+- 打包版 `Piil.exe` 验证（本地模拟站点 + CDP，改 AMD 模型 ID 前的页面）：**6/6 通过** —— 加载新版页面、标题 `Piil`、`PiilChatConfig.workerApiBase='/api'`、`piilDesktop.retryLoad/openExternal/readLocalFile` 桥接、选 DeepSeek 发送 → 请求 `POST /api/chat/completions`（`stream: false`、无 Authorization）→ 渲染 `<p>` 回复、Agent 模式可进入、关闭主窗口进程退出（原生壳未变，页面为线上远程加载）。
 - 主进程远程加载错误页 / 重试（真实 HTTP 服务 + CDP，原生壳未改动）：**9/9 通过** —— 首次 503 → 错误页（目标地址 + `HTTP 503` + `retryLoad`）→ 点击重试 → 第二次 200 正常渲染；连接拒绝 `ERR_CONNECTION_REFUSED` → 错误页。
 - 真实网络请求头探针：Chromium（Electron 33）同源 `POST` 会发送 `Origin` / `Referer` / `Sec-Fetch-Site: same-origin`，满足 Worker 的 Origin 校验。
 
@@ -206,6 +206,7 @@
 **未验证 / 已知事项**
 
 - 线上 `https://www.pinkoc.top/Piil/` 当前仍是旧版 “Piil Chat” 页面；`/Piil/checkupdate.json` 仍返回 HTML；Cloudflare Worker / Pages Function / 绑定尚未部署（需你按 `cloudflare-setup-guide.md` 手动操作）；`https://piil.pinkoc.top` 在本机仍 TLS 不可达，Piil 模型上游实际模型名需上线后确认。
+- AMD 开发者平台 `https://developer.amd.com.cn/radeon/api/v1` 本机探测可达：未带 Key 返回 `401 {"detail":"Login required"}`、错误 Bearer 返回 `401 {"detail":"Invalid bearer token"}`；真实调用需用 Token Factory 的 `rc-...` Key 并部署后验证。模型 ID 以 `GET https://developer.amd.com.cn/radeon/api/v1/models`（带 `Authorization: Bearer rc-...`）为准；前端「DeepSeek V4.1-Flash 1214」发送 `DeepSeek-V4.1-Flash`（卡片标题 `DeepSeek-V4.1-Flash-1214` 也是官方文档列出的可用别名）。
 - 旧版 1.3.0 的本地 localStorage 数据不会迁移到新源 `https://www.pinkoc.top`（需重新填写 Agent 配置）。
 - Origin 白名单依赖浏览器自动发送的 `Origin`，不是用户身份认证；Key 安全依赖「仅存于 Worker Secret」；如需更强防护请叠加 Cloudflare WAF 限流 / Turnstile。
 

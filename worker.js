@@ -8,8 +8,9 @@
  *       → 本 Worker：校验 Origin → 解析 JSON → 按 model 前缀路由并注入 Secret → 转发上游 → 返回 JSON + CORS 头
  *
  * Worker「设置 → 变量和机密」需要添加（类型选「机密 / Secret」，不要选纯文本）：
- *   PIIL_API_KEY      Piil 平台 API Key（model 以 piil- 开头时使用）
- *   DEEPSEEK_API_KEY  DeepSeek API Key（model 以 deepseek- 开头时使用）
+ *   PIIL_API_KEY   Piil 平台 API Key（model 以 piil- 开头时使用）
+ *   AMD_API_KEY    AMD Radeon GPU 云平台（Token Factory）API Key，通常以 rc- 开头
+ *                  （model 以 deepseek- / DeepSeek- 开头时使用；上游为 https://developer.amd.com.cn/radeon/api/v1）
  *
  * 注意：修改本文件、修改机密变量或修改配置后，必须重新点击「部署 / Deploy」才会生效。
  */
@@ -28,9 +29,12 @@ const ALLOWED_ORIGINS = [
 ];
 
 // 上游模型服务地址（按 model 前缀路由）
+// - piil-*：Piil 平台
+// - deepseek-* / DeepSeek-*：AMD 开发者平台（Radeon GPU 云 / Token Factory，OpenAI 兼容接口）
+//   模型 ID 例如 DeepSeek-V4.1-Flash（卡片标题 DeepSeek-V4.1-Flash-1214）、DeepSeek-V4-Flash
 const UPSTREAM = {
   piil: 'https://piil.pinkoc.top/v1/chat/completions',
-  deepseek: 'https://api.deepseek.com/v1/chat/completions',
+  amd: 'https://developer.amd.com.cn/radeon/api/v1/chat/completions',
 };
 
 // 上游超时（毫秒）：前端超时为 60 秒，这里设 50 秒，超时后 Worker 返回 502
@@ -144,16 +148,17 @@ export default {
     let target = '';
     let apiKey = '';
     let keyName = '';
-    if (model.startsWith('piil-')) {
+    if (/^piil-/i.test(model)) {
       target = UPSTREAM.piil;
       keyName = 'PIIL_API_KEY';
       apiKey = env && typeof env.PIIL_API_KEY === 'string' ? env.PIIL_API_KEY.trim() : '';
-    } else if (model.startsWith('deepseek-')) {
-      target = UPSTREAM.deepseek;
-      keyName = 'DEEPSEEK_API_KEY';
-      apiKey = env && typeof env.DEEPSEEK_API_KEY === 'string' ? env.DEEPSEEK_API_KEY.trim() : '';
+    } else if (/^deepseek-/i.test(model)) {
+      // DeepSeek 系列模型通过 AMD 开发者平台（Radeon GPU 云 Token Factory）调用，使用 AMD_API_KEY（rc-...）
+      target = UPSTREAM.amd;
+      keyName = 'AMD_API_KEY';
+      apiKey = env && typeof env.AMD_API_KEY === 'string' ? env.AMD_API_KEY.trim() : '';
     } else {
-      // 其他 model 前缀：返回 400（如需回退到 DeepSeek，可把下面两行替换为 deepseek 分支的赋值）
+      // 其他 model 前缀：返回 400（如需回退到 AMD 上游，可把下面两行替换为 deepseek 分支的赋值）
       return fail(`不支持的模型：${model}`, 400, cors);
     }
 
