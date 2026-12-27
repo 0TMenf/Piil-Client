@@ -8,7 +8,7 @@ package top.pinkoc.piil
  */
 object AppConfig {
     const val APP_NAME = "Piil"
-    const val APP_VERSION = "1.4.2"
+    const val APP_VERSION = "1.4.3"
     const val OFFICIAL_SITE = "https://www.pinkoc.top"
 
     /** 聊天界面（含对话模式与 Agent 模式）统一从官方在线页面加载（官网已迁至 /Piil/，聊天页为 /Piil/chat.html） */

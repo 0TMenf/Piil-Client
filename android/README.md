@@ -1,10 +1,12 @@
 # Piil — Android 客户端（Kotlin 原生 + WebView）
 
-> 当前版本：`1.4.2`（versionCode `10402`）· 应用名：Piil · 包名：`top.pinkoc.piil` · 开发/训练方：Pinkoc · 官网：https://www.pinkoc.top · 图标：https://www.pinkoc.top/logo.png
+> 当前版本：`1.4.3`（versionCode `10403`）· 应用名：Piil · 包名：`top.pinkoc.piil` · 开发/训练方：Pinkoc · 官网：https://www.pinkoc.top · 图标：https://www.pinkoc.top/logo.png
 >
-> **1.4.2 变更（当前）**：`versionName 1.4.2` / `versionCode 10402`；APK 重打为 `Piil-1.4.2-android.apk`。在线聊天页 `chat.html` 1.4.2 起通过 `PiilNative` 桥判定客户端环境：Android 内隐藏「下载客户端」并启用 Agent 模式，网页版则只有对话模式。
+> **1.4.3 说明**：仅版本号升级（`1.4.3` / `versionCode 10403` / `Piil-1.4.3-android.apk`），功能与界面内容与 1.4.2 完全一致。
 >
-> **1.4.1 变更（历史）**：`OFFICIAL_PAGE_URL` 改为 `https://www.pinkoc.top/Piil/chat.html`（官网迁至 `/Piil/`，客户端直接打开聊天页）；`versionName 1.4.1` / `versionCode 10401`；APK 重打为 `Piil-1.4.2-android.apk`。
+> **1.4.3 变更（当前）**：`versionName 1.4.3` / `versionCode 10403`；APK 重打为 `Piil-1.4.3-android.apk`。在线聊天页 `chat.html` 1.4.3 起通过 `PiilNative` 桥判定客户端环境：Android 内隐藏「下载客户端」并启用 Agent 模式，网页版则只有对话模式。
+>
+> **1.4.1 变更（历史）**：`OFFICIAL_PAGE_URL` 改为 `https://www.pinkoc.top/Piil/chat.html`（官网迁至 `/Piil/`，客户端直接打开聊天页）；`versionName 1.4.1` / `versionCode 10401`；APK 重打为 `Piil-1.4.3-android.apk`。
 
 ## 0. 1.4.0 变更
 
@@ -27,7 +29,7 @@ android/
     └── src/main/
         ├── AndroidManifest.xml                       # INTERNET / ACCESS_NETWORK_STATE；usesCleartextTraffic=false
         ├── java/top/pinkoc/piil/
-        │   ├── AppConfig.kt                          # APP_NAME / APP_VERSION="1.4.2" / OFFICIAL_PAGE_URL / OFFICIAL_HOSTS / UPDATE_URL
+        │   ├── AppConfig.kt                          # APP_NAME / APP_VERSION="1.4.3" / OFFICIAL_PAGE_URL / OFFICIAL_HOSTS / UPDATE_URL
         │   ├── MainActivity.kt                       # WebView 容器、官方域名导航、加载失败错误层与重试、返回键、PiilNative 桥接
         │   ├── UpdateChecker.kt                      # 更新检查核心（与 Windows 同协议）+ openInBrowser()
         │   └── UpdateDialog.kt                       # 原生暗色更新弹窗（强制更新不可取消）
@@ -87,7 +89,7 @@ gradlew.bat --no-daemon assembleRelease
 
 产物位置：
 
-- Debug：`app\build\outputs\apk\debug\app-debug.apk`（本次已复制为 `android\dist\Piil-1.4.2-android.apk`）
+- Debug：`app\build\outputs\apk\debug\app-debug.apk`（本次已复制为 `android\dist\Piil-1.4.3-android.apk`）
 - Release：`app\build\outputs\apk\release\app-release-unsigned.apk`
 
 > Gradle Wrapper 的 `distributionUrl` 使用腾讯云镜像 `https://mirrors.cloud.tencent.com/gradle/gradle-8.9-bin.zip`（国内下载更稳定）；如网络可直连官方源，可在 `gradle/wrapper/gradle-wrapper.properties` 中改回 `https://services.gradle.org/distributions/gradle-8.9-bin.zip`。
@@ -97,7 +99,7 @@ gradlew.bat --no-daemon assembleRelease
 按更新接口命名约定重命名/分发（与 `checkupdate.json` 的 `download_url_android` 对应）：
 
 ```
-Piil-1.4.2-android.apk  →  https://www.pinkoc.top/Piil/download/Piil-1.4.2-android.apk
+Piil-1.4.3-android.apk  →  https://www.pinkoc.top/Piil/download/Piil-1.4.3-android.apk
 ```
 
 ### 正式发布签名（release）
@@ -122,7 +124,7 @@ buildTypes {
 ```
 
 3. 执行 `gradlew.bat assembleRelease`，产物为已签名的 `app-release.apk`。
-4. `versionCode` 每次发版递增（当前 `10402`），`versionName` 与 `AppConfig.APP_VERSION` 保持一致。
+4. `versionCode` 每次发版递增（当前 `10403`），`versionName` 与 `AppConfig.APP_VERSION` 保持一致。
 
 > 若 `local.properties` 存在，也可写入 `sdk.dir=C\:\\Users\\<用户名>\\AppData\\Local\\Android\\Sdk` 代替环境变量。
 
