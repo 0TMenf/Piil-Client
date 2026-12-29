@@ -8,7 +8,7 @@
 
 ---
 
-> **1.4.3 变更（先看）**：Agent 模式收敛为客户端专属（网页端 `/Piil/chat.html` 只有对话模式 + 左上角「下载客户端」，不加载 `agent-mode.js`；桌面/Android 客户端隐藏下载入口并启用 Agent）；Windows 安装包走 GitHub Release `v1.4.3`，Android APK 为 `/Piil/download/Piil-1.4.3-android.apk`；`checkupdate.json` 已升 1.4.3。
+> **1.4.4 变更（先看）**：Agent 模式收敛为客户端专属（网页端 `/Piil/chat.html` 只有对话模式 + 左上角「下载客户端」，不加载 `agent-mode.js`；桌面/Android 客户端隐藏下载入口并启用 Agent）；Windows 安装包走 GitHub Release `v1.4.4`，Android APK 为 `/Piil/download/Piil-1.4.4-android.apk`；`checkupdate.json` 已升 1.4.4。
 >
 > **1.4.1 路径变更（先看）**：站点现为 `/Piil/` = 官网（`index.html`）、`/Piil/chat.html` = 聊天页、`/Piil/official(.html)` = 旧官网跳转页；客户端直接打开 `/Piil/chat.html`；聊天页左上角「下载客户端」在客户端内自动隐藏。下文若出现「`index.html` 是聊天页 / `official.html` 是官网」的旧描述（1.4.0 时期），以本说明与 §0.2 表格为准；Worker / Secret / 绑定 / checkupdate / Releases / 域名等步骤均不变。
 
