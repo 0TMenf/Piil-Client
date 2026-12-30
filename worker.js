@@ -59,7 +59,7 @@ const PIIL_FALLBACK_TO_DEEPSEEK = true;
 const DEEPSEEK_PROXY_MODEL = 'DeepSeek-V4.1-Flash';
 
 // 上游超时（毫秒）：前端超时为 60 秒，这里设 30 秒，超时后 Worker 返回明确的 502 JSON
-const UPSTREAM_TIMEOUT_MS = 15000;
+const UPSTREAM_TIMEOUT_MS = 12000;
 const SEARCH_TIMEOUT_MS = 3000;
 
 // 请求体与内容限制（支持 ≤5MB 图片 / 附件，base64 后约 6.7MB）
@@ -298,36 +298,77 @@ function parseGenericHtmlItems(html) {
   return items;
 }
 
-/** 服务端联网搜索：Google News RSS → Bing（RSS/HTML）→ DuckDuckGo（HTML/Instant Answer） */
+/** 按查询词相关性排序：中文长词权重更高，避免「今天」等短词压过主题词 */
+function rankByRelevance(items, query) {
+  const weighted = new Map();
+  const add = (term, weight) => {
+    const key = term.toLowerCase();
+    if (!weighted.has(key) || weighted.get(key) < weight) weighted.set(key, weight);
+  };
+  for (const w of String(query || '').toLowerCase().match(/[a-z0-9]{3,}/g) || []) add(w, 2);
+  for (const seg of String(query || '').match(/[\u4e00-\u9fff]+/g) || []) {
+    for (let len = Math.min(6, seg.length); len >= 2; len--) {
+      for (let i = 0; i + len <= seg.length; i++) add(seg.slice(i, i + len), len - 1);
+    }
+  }
+  const terms = [...weighted.entries()].sort((a, b) => b[1] - a[1]).slice(0, 20);
+  if (!terms.length || !items.length) return items;
+  const scored = items.map((item) => {
+    const text = `${item.title || ''} ${item.snippet || ''}`.toLowerCase();
+    let score = 0;
+    for (const [term, weight] of terms) if (text.includes(term)) score += weight;
+    return { item, score };
+  });
+  const matched = scored.filter((x) => x.score > 0).sort((a, b) => b.score - a.score);
+  return (matched.length ? matched : scored).map((x) => x.item);
+}
+
+/** 服务端联网搜索：Bing（完整/去停用词查询）→ Google News RSS → Mojeek → DDG，并行 3 秒内完成 */
 async function searchWeb(query) {
   const q = String(query || '').trim().slice(0, 200);
   if (!q) return [];
   const encoded = encodeURIComponent(q);
+  const cleanQ = q
+    .replace(/(今天|现在|目前|最新|请问|帮我|有什么|什么|怎么|如何|哪些|一下|吗|呢|啊|有|的|了|是|请|？|\?|，|,|。|\.|！|!)/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 40) || q;
+  const cleanEncoded = encodeURIComponent(cleanQ);
 
-  // 五路并行、单次 3 秒，整体搜索控制在 3 秒内
-  const [gnews, bing, baidu, mojeek, ddg] = await Promise.all([
-    fetchText(`https://news.google.com/rss/search?q=${encoded}&hl=zh-CN&gl=CN&ceid=CN:zh-Hans`, SEARCH_TIMEOUT_MS),
+  const [bing, bingClean, gnews, mojeek, ddg] = await Promise.all([
     fetchText(`https://www.bing.com/search?format=rss&q=${encoded}`, SEARCH_TIMEOUT_MS),
-    fetchText(`https://www.baidu.com/s?wd=${encoded}`, SEARCH_TIMEOUT_MS),
+    cleanQ === q ? Promise.resolve('') : fetchText(`https://www.bing.com/search?format=rss&q=${cleanEncoded}`, SEARCH_TIMEOUT_MS),
+    fetchText(`https://news.google.com/rss/search?q=${encoded}&hl=zh-CN&gl=CN&ceid=CN:zh-Hans`, SEARCH_TIMEOUT_MS),
     fetchText(`https://www.mojeek.com/search?q=${encoded}`, SEARCH_TIMEOUT_MS),
     fetchText(`https://api.duckduckgo.com/?q=${encoded}&format=json&no_html=1&skip_disambig=1&no_redirect=1`, SEARCH_TIMEOUT_MS),
   ]);
 
+  const merge = (list) => (list.length ? rankByRelevance(list, cleanQ).slice(0, MAX_SEARCH_RESULTS) : []);
+  const parseBing = (text) => {
+    let rss = parseRssItems(text);
+    if (!rss.length) rss = parseGenericHtmlItems(text);
+    return rss;
+  };
+
+  const bingItems = [...parseBing(bing), ...parseBing(bingClean)];
+  if (bingItems.length) {
+    const dedup = [];
+    const seen = new Set();
+    for (const item of bingItems) {
+      if (seen.has(item.url)) continue;
+      seen.add(item.url);
+      dedup.push(item);
+    }
+    return merge(dedup);
+  }
+
   let items = parseRssItems(gnews);
-  if (items.length) return items;
-
-  items = parseRssItems(bing);
-  if (!items.length) items = parseBingHtmlItems(bing);
-  if (!items.length) items = parseGenericHtmlItems(bing);
-  if (items.length) return items;
-
-  items = parseGenericHtmlItems(baidu);
-  if (items.length) return items;
+  if (items.length) return merge(items);
 
   items = parseGenericHtmlItems(mojeek);
-  if (items.length) return items;
+  if (items.length) return merge(items);
 
-  return parseDdgInstantItems(ddg, q);
+  return merge(parseDdgInstantItems(ddg, q));
 }
 
 /** 校验前端传来的联网搜索结果（仅接受可信字段与 http(s) 链接） */
