@@ -1,10 +1,10 @@
 # Piil — Android 客户端（Kotlin 原生 + WebView）
 
-> 当前版本：`1.4.4`（versionCode `10404`）· 应用名：Piil · 包名：`top.pinkoc.piil` · 开发/训练方：Pinkoc · 官网：https://www.pinkoc.top · 图标：https://www.pinkoc.top/logo.png
+> 当前版本：`1.5.0`（versionCode `10500`）· 应用名：Piil · 包名：`top.pinkoc.piil` · 开发/训练方：Pinkoc · 官网：https://www.pinkoc.top · 图标：https://www.pinkoc.top/logo.png
 >
-> **1.4.4 说明**：仅版本号升级（`1.4.4` / `versionCode 10404` / `Piil-1.4.4-android.apk`），功能与界面内容与 1.4.2 完全一致。
+> **1.5.0 变更（当前）**：在线聊天页新增 `Hy4.1 Flash`、`GLM-5.3-Flash`、`GLM-4.6V-Flash`，移除 Pollinations；全模型支持图片与附件上传（≤ 5MB）与真实联网搜索与来源展示；`versionName 1.5.0` / `versionCode 10500`；APK 重打为 `Piil-1.5.0-android.apk`。
 >
-> **1.4.4 变更（当前）**：`versionName 1.4.4` / `versionCode 10404`；APK 重打为 `Piil-1.4.4-android.apk`。在线聊天页 `chat.html` 1.4.4 起通过 `PiilNative` 桥判定客户端环境：Android 内隐藏「下载客户端」并启用 Agent 模式，网页版则只有对话模式。
+> **1.4.4 变更（历史）**：`versionName 1.4.4` / `versionCode 10404`；修复竖屏模型选择菜单溢出。在线聊天页 `chat.html` 1.4.4 起通过 `PiilNative` 桥判定客户端环境：Android 内隐藏「下载客户端」并启用 Agent 模式，网页版则只有对话模式。
 >
 > **1.4.1 变更（历史）**：`OFFICIAL_PAGE_URL` 改为 `https://www.pinkoc.top/Piil/chat.html`（官网迁至 `/Piil/`，客户端直接打开聊天页）；`versionName 1.4.1` / `versionCode 10401`；APK 重打为 `Piil-1.4.4-android.apk`。
 
@@ -12,7 +12,7 @@
 
 - **页面改为从官方在线页面加载**：WebView 直接加载 `https://www.pinkoc.top/Piil/chat.html`，不再内嵌 `assets/` 页面副本；线上更新页面 / Agent 模式后重启应用即生效。加载失败（网络错误或 HTTP 4xx/5xx）显示**原生错误层**与「重试」按钮，**不回退到本地旧页面**。
 - **WebView 导航收紧**：仅官方域名（`www.pinkoc.top` / `pinkoc.top`，https）在 WebView 内加载；其它 `http/https` 一律交给系统浏览器；`file://` 一律拦截；`allowFileAccess = false`。`PiilNative` 桥接因此只会暴露给官方页面。
-- **对话模式真实模型**：`index.html` 中 `Piil 1.0 Flash`、`Piil 1.0`、`DeepSeek V4.1-Flash 1214` 统一请求同源 `POST /api/chat/completions`（Cloudflare Worker + Pages Function，见根目录 `worker.js`、`functions/api/chat/completions.js` 与 `cloudflare-setup-guide.md`）；前端不持有任何 Key。
+- **对话模式真实模型**：`chat.html` 中 `Piil 1.0 Flash`、`Piil 1.0`、`DeepSeek V4.1-Flash 1214`、`Hy4.1 Flash`、`GLM-5.3-Flash`、`GLM-4.6V-Flash` 统一请求同源 `POST /api/chat/completions`（Cloudflare Worker + Pages Function，见根目录 `worker.js`、`functions/api/chat/completions.js` 与 `cloudflare-setup-guide.md`）；前端不持有任何 Key。
 - 版本号升级为 `1.4.0`（`versionCode 10400`）；移除 `app/src/main/assets/` 与同步脚本。
 
 > **localStorage 说明**：1.4.0 起页面源为 `https://www.pinkoc.top`（1.3.0 为 `file:///android_asset`）。旧版保存在本机 `file://` 源下的主题、Agent 配置与记忆不会自动迁移，升级后首次使用需重新填写一次 Agent 配置。聊天记录本身不持久化，不受影响。
@@ -29,7 +29,7 @@ android/
     └── src/main/
         ├── AndroidManifest.xml                       # INTERNET / ACCESS_NETWORK_STATE；usesCleartextTraffic=false
         ├── java/top/pinkoc/piil/
-        │   ├── AppConfig.kt                          # APP_NAME / APP_VERSION="1.4.4" / OFFICIAL_PAGE_URL / OFFICIAL_HOSTS / UPDATE_URL
+        │   ├── AppConfig.kt                          # APP_NAME / APP_VERSION="1.5.0" / OFFICIAL_PAGE_URL / OFFICIAL_HOSTS / UPDATE_URL
         │   ├── MainActivity.kt                       # WebView 容器、官方域名导航、加载失败错误层与重试、返回键、PiilNative 桥接
         │   ├── UpdateChecker.kt                      # 更新检查核心（与 Windows 同协议）+ openInBrowser()
         │   └── UpdateDialog.kt                       # 原生暗色更新弹窗（强制更新不可取消）
@@ -89,7 +89,7 @@ gradlew.bat --no-daemon assembleRelease
 
 产物位置：
 
-- Debug：`app\build\outputs\apk\debug\app-debug.apk`（本次已复制为 `android\dist\Piil-1.4.4-android.apk`）
+- Debug：`app\build\outputs\apk\debug\app-debug.apk`（本次已复制为 `android\dist\Piil-1.5.0-android.apk`）
 - Release：`app\build\outputs\apk\release\app-release-unsigned.apk`
 
 > Gradle Wrapper 的 `distributionUrl` 使用腾讯云镜像 `https://mirrors.cloud.tencent.com/gradle/gradle-8.9-bin.zip`（国内下载更稳定）；如网络可直连官方源，可在 `gradle/wrapper/gradle-wrapper.properties` 中改回 `https://services.gradle.org/distributions/gradle-8.9-bin.zip`。
@@ -99,7 +99,7 @@ gradlew.bat --no-daemon assembleRelease
 按更新接口命名约定重命名/分发（与 `checkupdate.json` 的 `download_url_android` 对应）：
 
 ```
-Piil-1.4.4-android.apk  →  https://www.pinkoc.top/Piil/download/Piil-1.4.4-android.apk
+Piil-1.5.0-android.apk  →  https://www.pinkoc.top/Piil/download/Piil-1.5.0-android.apk
 ```
 
 ### 正式发布签名（release）
@@ -124,7 +124,7 @@ buildTypes {
 ```
 
 3. 执行 `gradlew.bat assembleRelease`，产物为已签名的 `app-release.apk`。
-4. `versionCode` 每次发版递增（当前 `10404`），`versionName` 与 `AppConfig.APP_VERSION` 保持一致。
+4. `versionCode` 每次发版递增（当前 `10500`），`versionName` 与 `AppConfig.APP_VERSION` 保持一致。
 
 > 若 `local.properties` 存在，也可写入 `sdk.dir=C\:\\Users\\<用户名>\\AppData\\Local\\Android\\Sdk` 代替环境变量。
 

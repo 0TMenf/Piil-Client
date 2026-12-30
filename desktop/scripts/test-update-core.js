@@ -5,7 +5,7 @@
  *   npm test
  * 覆盖：语义化版本比较、更新信息校验、平台下载链接选择、5 秒超时、
  *      禁用缓存（时间戳 + 请求头）、JSON 解析失败、HTTP 错误、重定向。
- * 当前客户端版本 APP_VERSION = 1.4.4，示例远程版本使用 1.5.0。
+ * 当前客户端版本 APP_VERSION = 1.5.0，示例远程版本使用 1.6.0。
  */
 
 const assert = require('node:assert/strict');
@@ -25,11 +25,11 @@ async function test(name, fn) {
 }
 
 const samplePayload = {
-  version_name: 'Piil 1.5.0',
-  version: '1.5.0',
+  version_name: 'Piil 1.6.0',
+  version: '1.6.0',
   changelog: '1. Agent 模式工具调用优化\n2. 修复若干问题',
-  download_url_windows: 'https://www.pinkoc.top/Piil/download/Piil-1.5.0-win-x64-setup.exe',
-  download_url_android: 'https://www.pinkoc.top/Piil/download/Piil-1.5.0-android.apk',
+  download_url_windows: 'https://www.pinkoc.top/Piil/download/Piil-1.6.0-win-x64-setup.exe',
+  download_url_android: 'https://www.pinkoc.top/Piil/download/Piil-1.6.0-android.apk',
   force_update: false,
 };
 
@@ -42,8 +42,8 @@ function startServer(handler) {
 
 (async () => {
   console.log('\n[1] 语义化版本比较');
-  await test('当前版本常量为 1.4.4', () => {
-    assert.equal(core.APP_VERSION, '1.4.4');
+  await test('当前版本常量为 1.5.0', () => {
+    assert.equal(core.APP_VERSION, '1.5.0');
     assert.equal(core.APP_NAME, 'Piil');
   });
   await test('远程 1.5.0 > 当前 1.4.0', () => {
@@ -54,9 +54,9 @@ function startServer(handler) {
     assert.equal(core.compareVersions('1.4.0', '1.4.0'), 0);
     assert.equal(core.isNewerVersion('1.4.0', '1.4.0'), false);
   });
-  await test('远程 1.4.0 < 当前 1.4.4（不更新）', () => {
-    assert.equal(core.compareVersions('1.4.0', '1.4.4'), -1);
-    assert.equal(core.isNewerVersion('1.4.0', '1.4.4'), false);
+  await test('远程 1.4.0 < 当前 1.5.0（不更新）', () => {
+    assert.equal(core.compareVersions('1.4.0', '1.5.0'), -1);
+    assert.equal(core.isNewerVersion('1.4.0', '1.5.0'), false);
   });
   await test('按数值比较而非字符串（1.10.0 > 1.9.0）', () => {
     assert.equal(core.compareVersions('1.10.0', '1.9.0'), 1);
@@ -78,8 +78,8 @@ function startServer(handler) {
   await test('远程版本更高：生成更新信息', () => {
     const info = core.normalizeUpdateInfo(samplePayload, '1.4.0', 'windows');
     assert.ok(info);
-    assert.equal(info.version, '1.5.0');
-    assert.equal(info.versionName, 'Piil 1.5.0');
+    assert.equal(info.version, '1.6.0');
+    assert.equal(info.versionName, 'Piil 1.6.0');
     assert.equal(info.forceUpdate, false);
     assert.equal(info.currentVersion, '1.4.0');
     assert.equal(info.downloadUrl, samplePayload.download_url_windows);
@@ -111,7 +111,7 @@ function startServer(handler) {
   });
   await test('version_name 缺失时使用默认命名', () => {
     const info = core.normalizeUpdateInfo({ ...samplePayload, version_name: '' }, '1.4.0', 'windows');
-    assert.equal(info.versionName, 'Piil 1.5.0');
+    assert.equal(info.versionName, 'Piil 1.6.0');
   });
   await test('buildNoCacheUrl 追加时间戳参数', () => {
     const url = new URL(core.buildNoCacheUrl('https://www.pinkoc.top/Piil/checkupdate.json'));
@@ -126,7 +126,7 @@ function startServer(handler) {
     lastRequest = { url: req.url, headers: req.headers };
     if (req.url.startsWith('/redirected')) {
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ ...samplePayload, version: '1.6.0' }));
+      res.end(JSON.stringify({ ...samplePayload, version: '1.7.0' }));
       return;
     }
     if (req.url.startsWith('/redirect')) {
@@ -159,7 +159,7 @@ function startServer(handler) {
 
   await test('正常返回 JSON，并带时间戳与禁用缓存请求头', async () => {
     const data = await core.fetchJsonWithTimeout(`${base}/ok`, 5000);
-    assert.equal(data.version, '1.5.0');
+    assert.equal(data.version, '1.6.0');
     assert.match(lastRequest.url, /^\/ok\?_t=\d+$/);
     assert.match(String(lastRequest.headers['cache-control']), /no-cache/);
     assert.match(String(lastRequest.headers['cache-control']), /no-store/);
@@ -179,15 +179,15 @@ function startServer(handler) {
   });
   await test('跟随 302 重定向并在总超时内完成', async () => {
     const data = await core.fetchJsonWithTimeout(`${base}/redirect`, 2000);
-    assert.equal(data.version, '1.6.0');
+    assert.equal(data.version, '1.7.0');
   });
   await test('连接失败时 reject（不阻塞启动）', async () => {
     await assert.rejects(() => core.fetchJsonWithTimeout('http://127.0.0.1:1/checkupdate.json', 1000));
   });
-  await test('端到端：抓取 + 校验（远程 1.5.0 > 当前 1.4.4，强制更新）', async () => {
+  await test('端到端：抓取 + 校验（远程 1.6.0 > 当前 1.5.0，强制更新）', async () => {
     const raw = await core.fetchJsonWithTimeout(`${base}/ok`, 5000);
     const info = core.normalizeUpdateInfo({ ...raw, force_update: true }, core.APP_VERSION, 'windows');
-    assert.equal(core.APP_VERSION, '1.4.4');
+    assert.equal(core.APP_VERSION, '1.5.0');
     assert.equal(info.forceUpdate, true);
     assert.equal(info.downloadUrl, samplePayload.download_url_windows);
   });

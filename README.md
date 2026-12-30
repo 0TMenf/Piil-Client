@@ -8,18 +8,18 @@
 
 ## 功能
 
-- **对话模式**：Piil 1.0 Flash、Piil 1.0、DeepSeek V4.1-Flash 1214、Pollinations（OpenAI / Mistral / Llama）；推理程度 Off–Ultra、联网搜索、停止思考、深浅色主题、Markdown 代码块渲染与一键复制。
+- **对话模式**：Piil 1.0 Flash、Piil 1.0、DeepSeek V4.1-Flash 1214、Hy4.1 Flash、GLM-5.3-Flash、GLM-4.6V-Flash；**全模型支持图片与附件上传（单文件 ≤ 5MB）**、真正的服务端联网搜索与来源展示、推理程度 Off–Ultra、停止思考、深浅色主题、Markdown 代码块渲染与一键复制。
 - **Agent 模式（仅客户端）**：声明式工具注册与 pre-execute / execute / post-execute 流水线、多步骤循环与停止回滚、联网搜索与网页读取、跨会话记忆、计算器、时间、审批（本次允许 / 始终允许 / 拒绝）、多套模型配置（Piil 官方与自定义服务商）、会话导出与运行中排队。
 - **历史对话**：按「今天 / 昨天 / 7 天内 / 30 天内 / 更早」分组，支持新建、切换、重命名与删除，仅保存在本地浏览器存储。
 - **自动更新**：启动时检查 `https://www.pinkoc.top/Piil/checkupdate.json`，支持非强制与强制更新、加载失败重试。
-- **API 安全**：前端不存放任何 API Key；同源 `POST /api/chat/completions` 经 Cloudflare Pages Function + Worker 转发，校验 Origin 白名单后注入服务端密钥。
+- **API 安全**：前端不存放任何 API Key；同源 `POST /api/search` 与 `POST /api/chat/completions` 经 Cloudflare Pages Function + Worker 转发，校验 Origin 白名单后注入服务端密钥（`AMD_API_KEY` / `BIGMODEL_API_KEY` / `PIIL_API_KEY`）。
 
-## 下载（1.4.4）
+## 下载（1.5.0）
 
 | 平台 | 地址 | 说明 |
 | --- | --- | --- |
-| Windows x64 | https://github.com/0TMenf/Piil-Client/releases/download/v1.4.4/Piil-1.4.4-win-x64-setup.exe | Electron 33，未签名 |
-| Android | https://www.pinkoc.top/Piil/download/Piil-1.4.4-android.apk | Kotlin + WebView，包名 `top.pinkoc.piil`，debug 签名 |
+| Windows x64 | https://github.com/0TMenf/Piil-Client/releases/download/v1.5.0/Piil-1.5.0-win-x64-setup.exe | Electron 33，未签名 |
+| Android | https://www.pinkoc.top/Piil/download/Piil-1.5.0-android.apk | Kotlin + WebView，包名 `top.pinkoc.piil`，debug 签名 |
 | 网页版 | https://www.pinkoc.top/Piil/chat.html | 打开即用，随站点更新 |
 
 ## 项目结构

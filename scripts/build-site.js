@@ -2,7 +2,7 @@
 'use strict';
 
 /**
- * 组装 Cloudflare Pages 发布目录（默认 dist-site/），用于把 Piil 1.4.4 上传到
+ * 组装 Cloudflare Pages 发布目录（默认 dist-site/），用于把 Piil 1.5.0 上传到
  * https://www.pinkoc.top/Piil/ 对应的 Pages 项目。
  *
  * 用法（在仓库根目录执行，无需安装任何依赖）：
@@ -22,7 +22,7 @@
  *   │   ├── official.html         # 旧官网地址 /Piil/official 的跳转页（跳到 /Piil/）
  *   │   ├── checkupdate.json      # 客户端自动更新 / 官网下载区读取
  *   │   └── download/             # 能放进 Pages（≤ 25 MiB）的安装包自动复制到这里
- *   │       └── Piil-1.4.4-android.apk
+ *   │       └── Piil-1.5.0-android.apk
  *   ├── _routes.json              # 只让 /api/chat/completions 进入 Pages Function
  *   └── _headers                 # checkupdate.json 不缓存、index.html / chat.html 每次校验
  *
@@ -118,8 +118,8 @@ function main() {
     entries.push({ path: `${SITE_DIR_NAME}/${file.dest}`, size: fs.statSync(src).size });
   }
 
-  // Pages Functions 只处理 /api/chat/completions，其余请求保持静态资源 / 原有 _redirects 行为，不占 Workers 配额
-  const routes = { version: 1, include: ['/api/chat/completions'], exclude: [] };
+  // Pages Functions 只处理 /api/chat/completions 与 /api/search，其余请求保持静态资源 / 原有 _redirects 行为，不占 Workers 配额
+  const routes = { version: 1, include: ['/api/chat/completions', '/api/search'], exclude: [] };
   fs.writeFileSync(path.join(OUT_DIR, '_routes.json'), JSON.stringify(routes, null, 2) + '\n');
   fs.writeFileSync(
     path.join(OUT_DIR, '_headers'),

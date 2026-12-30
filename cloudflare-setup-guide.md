@@ -8,7 +8,9 @@
 
 ---
 
-> **1.4.4 变更（先看）**：Agent 模式收敛为客户端专属（网页端 `/Piil/chat.html` 只有对话模式 + 左上角「下载客户端」，不加载 `agent-mode.js`；桌面/Android 客户端隐藏下载入口并启用 Agent）；Windows 安装包走 GitHub Release `v1.4.4`，Android APK 为 `/Piil/download/Piil-1.4.4-android.apk`；`checkupdate.json` 已升 1.4.4。
+> **1.5.0 变更（先看）**：对话模式新增 `Hy4.1 Flash`（`Hy4.1-flash`）、`GLM-5.3-Flash`、`GLM-4.6V-Flash`（`glm-4.6v-flash`），移除 Pollinations；`worker.js` 增加 `AMD_DIRECT_MODELS` / `BIGMODEL_DIRECT_MODELS` 白名单、全模型图片/附件多模态（单文件 ≤ 5MB，`MAX_BODY_BYTES = 12 MiB`）、429 限流提示与 `self-dploy/` 前缀隐藏。Secret 新增 `BIGMODEL_API_KEY`（智谱 BigModel），`AMD_API_KEY` 已更新，无需改 Pages 绑定。联网搜索拆为独立端点 `POST /api/search`（`functions/api/search.js` + `_routes.json` 增加 `/api/search`），结果随 `search_results` 传入 `/api/chat/completions`。`checkupdate.json` 升 1.5.0，Windows 安装包为 GitHub Release `v1.5.0`，Android APK 为 `/Piil/download/Piil-1.5.0-android.apk`。
+>
+> **1.4.4 变更（历史）**：Agent 模式收敛为客户端专属（网页端 `/Piil/chat.html` 只有对话模式 + 左上角「下载客户端」，不加载 `agent-mode.js`；桌面/Android 客户端隐藏下载入口并启用 Agent）；Windows 安装包走 GitHub Release `v1.4.4`，Android APK 为 `/Piil/download/Piil-1.4.4-android.apk`；`checkupdate.json` 已升 1.4.4。
 >
 > **1.4.1 路径变更（先看）**：站点现为 `/Piil/` = 官网（`index.html`）、`/Piil/chat.html` = 聊天页、`/Piil/official(.html)` = 旧官网跳转页；客户端直接打开 `/Piil/chat.html`；聊天页左上角「下载客户端」在客户端内自动隐藏。下文若出现「`index.html` 是聊天页 / `official.html` 是官网」的旧描述（1.4.0 时期），以本说明与 §0.2 表格为准；Worker / Secret / 绑定 / checkupdate / Releases / 域名等步骤均不变。
 

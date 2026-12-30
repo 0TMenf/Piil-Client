@@ -1,64 +1,74 @@
 /**
  * Piil 同源模型代理 — Cloudflare Worker
- * Worker 名称建议：piil-api-proxy（Pages Service Binding 里选择的服务名就是它）
+ * Worker 名称：piil-api-proxy（Pages Service Binding 里选择的服务名就是它）
  *
  * 调用链：
- *   浏览器 POST /api/chat/completions（同源，见 index.html 的 WORKER_API_BASE = '/api'）
+ *   浏览器 POST /api/chat/completions（同源，见 chat.html 的 WORKER_API_BASE = '/api'）
  *     → Pages Function: functions/api/chat/completions.js（通过 Service Binding CHAT_WORKER 内部调用本 Worker）
- *       → 本 Worker：校验 Origin → 解析 JSON → 按 model 前缀路由并注入 Secret → 转发上游 → 返回 JSON + CORS 头
+ *       → 本 Worker：校验 Origin → 解析 JSON → 按需执行服务端联网搜索 / 校验图片附件
+ *         → 按 model 路由并注入 Secret → 转发上游 → 返回 JSON + CORS 头
  *
  * Worker「设置 → 变量和机密」需要添加（类型选「机密 / Secret」，不要选纯文本）：
- *   AMD_API_KEY    AMD Radeon GPU 云平台（Token Factory）API Key，通常以 rc- 开头
- *                  （model 以 deepseek- / DeepSeek- 开头时使用；上游为 https://developer.amd.com.cn/radeon/api/v1）
- *   PIIL_API_KEY   Piil 平台 API Key（Piil 后端就绪、把下方 PIIL_FALLBACK_TO_DEEPSEEK 改为 false 后，
- *                  model 以 piil- 开头时使用）
+ *   AMD_API_KEY       AMD 开发者平台（Token Factory，rc-...）API Key，用于 piil-* 临时路由、
+ *                     DeepSeek-*、Hy4.1-flash、GLM-5.3-Flash
+ *   BIGMODEL_API_KEY  智谱 BigModel 开放平台（open.bigmodel.cn）API Key，用于 glm-4.6v-flash
+ *   PIIL_API_KEY      Piil 平台 API Key（Piil 后端就绪、把 PIIL_FALLBACK_TO_DEEPSEEK 改为 false 后使用）
  *
- * 【临时路由 2026-12-27】Piil 后端（https://piil.pinkoc.top/v1）尚未就绪：
+ * 【临时路由】Piil 后端（https://piil.pinkoc.top/v1）尚未就绪：
  *   PIIL_FALLBACK_TO_DEEPSEEK = true 时，piil-* 请求也转发到 AMD 平台，模型名改写为 DEEPSEEK_PROXY_MODEL，
  *   由 Worker 强制注入「Piil 身份准则」系统提示词（覆盖客户端自带的 system 消息），
  *   并对上游响应做脱敏：改写响应 model 字段、过滤任何第三方身份泄露。
- *   Piil 后端做好后：把该开关改为 false 并重新部署本 Worker 即恢复。
  *
- * 注意：修改本文件、修改机密变量或修改配置后，必须重新点击「部署 / Deploy」才会生效。
+ * 注意：修改本文件、修改机密变量或修改配置后，必须重新部署 Worker 才会生效。
  */
 
 /* ========================== 可按需修改的配置 ========================== */
 
-// 允许的浏览器来源（Origin）。官方域名 + 本地调试地址；
-// 如果你使用 Pages 预览域名（https://<项目名>.pages.dev）或其它域名访问，请把完整来源（含 https://）追加到这里，再重新部署 Worker。
+// 允许的浏览器来源（Origin）。官方域名 + 本地调试地址
 const ALLOWED_ORIGINS = [
   'https://www.pinkoc.top',
   'https://pinkoc.top',
-  // 本地调试：用本地 HTTP 服务（如 `python -m http.server 8788` 或 `npx serve -l 8788`）打开页面时使用；
-  // 直接双击 index.html（file://）时 Origin 为 "null"，会被拒绝，请勿用 file:// 调试。
   'http://localhost:8788',
   'http://127.0.0.1:8788',
 ];
 
-// 上游模型服务地址（按 model 前缀路由）
-// - piil-*：Piil 平台（当前临时改走 AMD 平台，见下方 PIIL_FALLBACK_TO_DEEPSEEK）
-// - deepseek-* / DeepSeek-*：AMD 开发者平台（Radeon GPU 云 / Token Factory，OpenAI 兼容接口）
-//   模型 ID 例如 DeepSeek-V4.1-Flash（卡片标题 DeepSeek-V4.1-Flash-1214）、DeepSeek-V4-Flash
+// 上游模型服务地址（按 model 路由）
 const UPSTREAM = {
   piil: 'https://piil.pinkoc.top/v1/chat/completions',
   amd: 'https://developer.amd.com.cn/radeon/api/v1/chat/completions',
+  bigmodel: 'https://open.bigmodel.cn/api/paas/v4/chat/completions',
 };
 
+// AMD 平台直连模型（模型 ID 原样转发上游，使用 AMD_API_KEY）
+const AMD_DIRECT_MODELS = ['Hy4.1-flash', 'GLM-5.3-Flash'];
+
+// 智谱 BigModel 直连模型（使用 BIGMODEL_API_KEY；支持图片多模态）
+const BIGMODEL_DIRECT_MODELS = ['glm-4.6v-flash'];
+
+// 支持视觉（图片上传）的模型集合：AMD 平台 DeepSeek / Hy4.1 / GLM-5.3 与智谱 GLM-4.6V 均支持 image 输入
+const VISION_MODELS = new Set([
+  'piil-1.0-flash',
+  'piil-1.0',
+  'DeepSeek-V4.1-Flash',
+  ...AMD_DIRECT_MODELS,
+  ...BIGMODEL_DIRECT_MODELS,
+]);
+
 // ===== 临时路由：Piil 后端未就绪期间，用 DeepSeek 冒充 Piil =====
-// true ：model 以 piil- 开头的请求 → 转发到 AMD 平台，上游 model 改写为 DEEPSEEK_PROXY_MODEL，
-//        使用 AMD_API_KEY；强制注入 Piil 身份准则（覆盖客户端 system），并过滤响应中的身份泄露。
-// false：恢复正常路由 —— piil-* → UPSTREAM.piil + PIIL_API_KEY + 原始 model 名。
-// Piil 后端在 https://piil.pinkoc.top/v1 部署好且 piil.pinkoc.top 解析生效后，把这里改成 false 并重新部署。
 const PIIL_FALLBACK_TO_DEEPSEEK = true;
 const DEEPSEEK_PROXY_MODEL = 'DeepSeek-V4.1-Flash';
 
-// 上游超时（毫秒）：前端超时为 60 秒，这里设 50 秒，超时后 Worker 返回 502
-const UPSTREAM_TIMEOUT_MS = 50000;
+// 上游超时（毫秒）：前端超时为 60 秒，这里设 30 秒，超时后 Worker 返回明确的 502 JSON
+const UPSTREAM_TIMEOUT_MS = 15000;
+const SEARCH_TIMEOUT_MS = 3000;
 
-// 请求体大小、消息条数与单条长度限制
-const MAX_BODY_BYTES = 64 * 1024;
+// 请求体与内容限制（支持 ≤5MB 图片 / 附件，base64 后约 6.7MB）
+const MAX_BODY_BYTES = 12 * 1024 * 1024;
 const MAX_MESSAGES = 24;
-const MAX_MESSAGE_CHARS = 8000;
+const MAX_MESSAGE_CHARS = 24000;
+const MAX_ATTACHMENTS = 5;
+const MAX_FILE_BYTES = 5 * 1024 * 1024;
+const MAX_SEARCH_RESULTS = 6;
 
 /* ==================================================================== */
 
@@ -134,25 +144,335 @@ function sanitizePiilResponse(data, displayName) {
   return data;
 }
 
-/** 规范化 messages：只保留 system / user / assistant 三种角色与非空文本内容 */
+function safeCodePoint(num) {
+  if (!Number.isFinite(num) || num < 0 || num > 0x10ffff) return '';
+  try {
+    return String.fromCodePoint(num);
+  } catch (_) {
+    return '';
+  }
+}
+
+function decodeEntities(str) {
+  return String(str || '')
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => safeCodePoint(parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_, dec) => safeCodePoint(Number(dec)))
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&');
+}
+
+function stripTags(str) {
+  return decodeEntities(String(str || '').replace(/<[^>]*>/g, ' '))
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+const searchDebug = [];
+async function fetchText(url, timeoutMs, headers = {}) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const host = (() => { try { return new URL(url).host; } catch (_) { return 'unknown'; } })();
+  try {
+    const res = await fetch(url, {
+      method: 'GET',
+      headers: { 'User-Agent': 'Mozilla/5.0 (Piil; +https://www.pinkoc.top)', ...headers },
+      signal: controller.signal,
+    });
+    if (!res.ok) {
+      searchDebug.push(`${host}:HTTP${res.status}`);
+      return '';
+    }
+    const text = await res.text();
+    const asciiHead = text.replace(/[^\x20-\x7e]/g, ' ').replace(/\s+/g, ' ').slice(0, 100);
+    searchDebug.push(`${host}:OK:${text.length}:algo=${(text.match(/b_algo/gi) || []).length}:head=${encodeURIComponent(asciiHead)}`);
+    return text;
+  } catch (err) {
+    searchDebug.push(`${host}:${err && err.name ? err.name : 'ERR'}`);
+    return '';
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function parseRssItems(xml) {
+  const items = [];
+  const itemRe = /<item>([\s\S]*?)<\/item>/gi;
+  let match;
+  while ((match = itemRe.exec(xml || '')) !== null && items.length < MAX_SEARCH_RESULTS) {
+    const block = match[1];
+    const title = stripTags((block.match(/<title>([\s\S]*?)<\/title>/i) || [])[1]);
+    const url = decodeEntities((block.match(/<link>([\s\S]*?)<\/link>/i) || [])[1]).trim();
+    const snippet = stripTags((block.match(/<description>([\s\S]*?)<\/description>/i) || [])[1]);
+    if (title && /^https?:\/\//i.test(url) && snippet) {
+      items.push({ title: title.slice(0, 160), url: url.slice(0, 500), snippet: snippet.slice(0, 400) });
+    }
+  }
+  return items;
+}
+
+function parseBingHtmlItems(html) {
+  const chunks = String(html || '').split(/<li[^>]*class="[^"]*b_algo[^"]*"/i).slice(1);
+  const items = [];
+  for (const chunk of chunks) {
+    if (items.length >= MAX_SEARCH_RESULTS) break;
+    const block = chunk.slice(0, 3200);
+    const link = block.match(/<h2[^>]*>\s*<a[^>]+href="(https?:\/\/[^"]+)"[^>]*>([\s\S]*?)<\/a>/i)
+      || block.match(/<a[^>]+href="(https?:\/\/[^"]+)"[^>]*>([\s\S]*?)<\/a>/i);
+    if (!link) continue;
+    const url = decodeEntities(link[1]).trim();
+    const title = stripTags(link[2]);
+    const snippet = stripTags((block.match(/<p[^>]*>([\s\S]*?)<\/p>/i) || [])[1])
+      || stripTags((block.match(/<div[^>]*class="[^"]*b_caption[^"]*"[^>]*>([\s\S]*?)<\/div>/i) || [])[1]);
+    if (title && /^https?:\/\//i.test(url)) {
+      items.push({ title: title.slice(0, 160), url: url.slice(0, 500), snippet: snippet.slice(0, 400) });
+    }
+  }
+  return items;
+}
+
+function parseDdgHtmlItems(html) {
+  const items = [];
+  const re = /<a[^>]*class="[^"]*result__a[^"]*"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi;
+  let match;
+  while ((match = re.exec(html || '')) !== null && items.length < MAX_SEARCH_RESULTS) {
+    let url = decodeEntities(match[1]);
+    const uddg = url.match(/[?&]uddg=([^&]+)/i);
+    if (uddg) {
+      try { url = decodeURIComponent(uddg[1]); } catch (_) {}
+    }
+    const title = stripTags(match[2]);
+    const rest = (html || '').slice(match.index + match[0].length, match.index + match[0].length + 1200);
+    const snippet = stripTags((rest.match(/<a[^>]*class="[^"]*result__snippet[^"]*"[^>]*>([\s\S]*?)<\/a>/i) || [])[1]);
+    if (title && /^https?:\/\//i.test(url)) {
+      items.push({ title: title.slice(0, 160), url: url.slice(0, 500), snippet: snippet.slice(0, 400) });
+    }
+  }
+  return items;
+}
+
+function parseDdgInstantItems(jsonText, query) {
+  try {
+    const ddg = JSON.parse(jsonText || '{}');
+    const items = [];
+    if (ddg.AbstractText && ddg.AbstractURL) {
+      items.push({
+        title: stripTags(ddg.Heading || query),
+        url: String(ddg.AbstractURL).slice(0, 500),
+        snippet: stripTags(ddg.AbstractText).slice(0, 400),
+      });
+    }
+    const related = Array.isArray(ddg.RelatedTopics) ? ddg.RelatedTopics : [];
+    for (const topic of related) {
+      if (items.length >= MAX_SEARCH_RESULTS) break;
+      const link = topic && (topic.FirstURL || (topic.Topics && topic.Topics[0] && topic.Topics[0].FirstURL));
+      const text = topic && (topic.Text || (topic.Topics && topic.Topics[0] && topic.Topics[0].Text));
+      if (link && text) items.push({ title: query, url: String(link).slice(0, 500), snippet: stripTags(text).slice(0, 400) });
+    }
+    return items;
+  } catch (_) {
+    return [];
+  }
+}
+
+/** 通用 HTML 结果解析（不依赖具体 class，按 h2>a + 后续 p 提取） */
+function parseGenericHtmlItems(html) {
+  const items = [];
+  const h2Re = /<h[23][^>]*>([\s\S]*?)<\/h[23]>/gi;
+  let match;
+  while ((match = h2Re.exec(html || '')) !== null && items.length < MAX_SEARCH_RESULTS) {
+    const a = match[1].match(/<a[^>]+href="(https?:\/\/[^"]+)"[^>]*>([\s\S]*?)<\/a>/i);
+    if (!a) continue;
+    const url = decodeEntities(a[1]).trim();
+    const title = stripTags(a[2]);
+    const tail = (html || '').slice(match.index + match[0].length, match.index + match[0].length + 1200);
+    const snippet = stripTags((tail.match(/<p[^>]*>([\s\S]*?)<\/p>/i) || [])[1]);
+    if (title && /^https?:\/\//i.test(url)) {
+      items.push({ title: title.slice(0, 160), url: url.slice(0, 500), snippet: snippet.slice(0, 400) });
+    }
+  }
+  return items;
+}
+
+/** 服务端联网搜索：Google News RSS → Bing（RSS/HTML）→ DuckDuckGo（HTML/Instant Answer） */
+async function searchWeb(query) {
+  const q = String(query || '').trim().slice(0, 200);
+  if (!q) return [];
+  const encoded = encodeURIComponent(q);
+
+  // 五路并行、单次 3 秒，整体搜索控制在 3 秒内
+  const [gnews, bing, baidu, mojeek, ddg] = await Promise.all([
+    fetchText(`https://news.google.com/rss/search?q=${encoded}&hl=zh-CN&gl=CN&ceid=CN:zh-Hans`, SEARCH_TIMEOUT_MS),
+    fetchText(`https://www.bing.com/search?format=rss&q=${encoded}`, SEARCH_TIMEOUT_MS),
+    fetchText(`https://www.baidu.com/s?wd=${encoded}`, SEARCH_TIMEOUT_MS),
+    fetchText(`https://www.mojeek.com/search?q=${encoded}`, SEARCH_TIMEOUT_MS),
+    fetchText(`https://api.duckduckgo.com/?q=${encoded}&format=json&no_html=1&skip_disambig=1&no_redirect=1`, SEARCH_TIMEOUT_MS),
+  ]);
+
+  let items = parseRssItems(gnews);
+  if (items.length) return items;
+
+  items = parseRssItems(bing);
+  if (!items.length) items = parseBingHtmlItems(bing);
+  if (!items.length) items = parseGenericHtmlItems(bing);
+  if (items.length) return items;
+
+  items = parseGenericHtmlItems(baidu);
+  if (items.length) return items;
+
+  items = parseGenericHtmlItems(mojeek);
+  if (items.length) return items;
+
+  return parseDdgInstantItems(ddg, q);
+}
+
+/** 校验前端传来的联网搜索结果（仅接受可信字段与 http(s) 链接） */
+function normalizeSources(input) {
+  if (!Array.isArray(input)) return [];
+  const result = [];
+  for (const item of input.slice(0, MAX_SEARCH_RESULTS)) {
+    if (!item || typeof item !== 'object') continue;
+    const url = String(item.url || '').trim();
+    if (!/^https?:\/\//i.test(url) || url.length > 500) continue;
+    result.push({
+      title: String(item.title || '来源').slice(0, 160),
+      url,
+      snippet: String(item.snippet || '').slice(0, 400),
+    });
+  }
+  return result;
+}
+
+function buildSearchContext(results) {
+  const now = new Date().toISOString().slice(0, 10);
+  const lines = results.slice(0, 4).map((item, index) =>
+    `${index + 1}. ${item.title} | ${item.url}\n   ${String(item.snippet || '').slice(0, 200)}`
+  );
+  return (
+    `【联网搜索摘要（${now}，仅以下 4 条）】\n` +
+    lines.join('\n') +
+    '\n\n请仅依据上方摘要简短直接地回答，不要自行联网、不要长篇推理；' +
+    '如摘要不足请如实说明，不要编造链接。'
+  );
+}
+
+/** 规范化 messages：允许纯文本字符串，或 OpenAI 多模态 content 数组 */
 function normalizeMessages(input) {
   if (!Array.isArray(input) || input.length === 0 || input.length > MAX_MESSAGES) return null;
   const list = [];
   for (const item of input) {
     if (!item || typeof item !== 'object') return null;
     const role = item.role === 'system' || item.role === 'user' || item.role === 'assistant' ? item.role : null;
-    const content = typeof item.content === 'string' ? item.content : '';
-    if (!role || !content.trim()) return null;
-    list.push({ role, content: content.slice(0, MAX_MESSAGE_CHARS) });
+    const content = item.content;
+    if (!role) return null;
+    if (typeof content === 'string') {
+      if (!content.trim()) return null;
+      list.push({ role, content: content.slice(0, MAX_MESSAGE_CHARS) });
+    } else if (Array.isArray(content)) {
+      if (role !== 'user' || content.length === 0 || content.length > 6) return null;
+      const parts = [];
+      for (const part of content) {
+        if (!part || typeof part !== 'object') return null;
+        if (part.type === 'text' && typeof part.text === 'string') {
+          parts.push({ type: 'text', text: part.text.slice(0, MAX_MESSAGE_CHARS) });
+        } else if (
+          part.type === 'image_url' &&
+          part.image_url &&
+          typeof part.image_url.url === 'string' &&
+          /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(part.image_url.url) &&
+          part.image_url.url.length <= Math.ceil(MAX_FILE_BYTES * 4 / 3) + 64
+        ) {
+          parts.push({ type: 'image_url', image_url: { url: part.image_url.url } });
+        } else {
+          return null;
+        }
+      }
+      list.push({ role, content: parts });
+    } else {
+      return null;
+    }
   }
   return list;
 }
 
-export default {
-  async fetch(request, env) {
+/** 校验前端上传的附件（图片 data URL / 二进制元数据），返回清洗后的数组 */
+function normalizeAttachments(input) {
+  if (input === undefined || input === null) return [];
+  if (!Array.isArray(input) || input.length > MAX_ATTACHMENTS) return null;
+  const result = [];
+  for (const item of input) {
+    if (!item || typeof item !== 'object') return null;
+    const name = typeof item.name === 'string' ? item.name.slice(0, 120) : '未命名附件';
+    const size = Number(item.size) || 0;
+    if (size < 0 || size > MAX_FILE_BYTES) return null;
+    const type = item.type === 'image' ? 'image' : 'binary';
+    if (type === 'image') {
+      const dataUrl = typeof item.dataUrl === 'string' ? item.dataUrl : '';
+      if (!/^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(dataUrl)) return null;
+      const b64 = dataUrl.slice(dataUrl.indexOf(',') + 1);
+      if (Math.floor(b64.length * 3 / 4) > MAX_FILE_BYTES + 16) return null;
+      result.push({ name, size, type, dataUrl });
+    } else {
+      result.push({ name, size, type });
+    }
+  }
+  return result;
+}
+
+/** 把文本与附件组装成上游 user content；仅视觉模型携带真实图片，其余模型转为文字占位 */
+function buildUserContent(text, attachments, supportsVision) {
+  const images = attachments.filter((a) => a.type === 'image');
+  const binaries = attachments.filter((a) => a.type === 'binary');
+  const notes = [];
+  for (const item of binaries) {
+    notes.push(`[附件：${item.name}（${Math.max(1, Math.round(item.size / 1024))} KB），当前无法解析该文件内容]`);
+  }
+  if (images.length && !supportsVision) {
+    for (const img of images) notes.push(`[图片：${img.name}，当前模型不支持视觉识别，请切换到 GLM-4.6V-Flash]`);
+  }
+  const fullText = [text, ...notes].filter(Boolean).join('\n');
+
+  if (supportsVision && images.length) {
+    const parts = [{ type: 'text', text: fullText }];
+    for (const img of images) parts.push({ type: 'image_url', image_url: { url: img.dataUrl } });
+    return parts;
+  }
+  return fullText;
+}
+
+/** 独立联网搜索端点：POST /api/search { query } → { results }（与模型请求解耦，避免搜索耗时拖垮对话） */
+async function handleSearch(request, cors) {
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+  if (request.method !== 'POST') return fail('仅支持 POST 请求', 405, { ...cors, Allow: 'POST, OPTIONS' });
+  let payload = null;
+  try {
+    payload = JSON.parse(await request.text());
+  } catch (_) {
+    return fail('请求体不是合法的 JSON', 400, cors);
+  }
+  const query = payload && typeof payload.query === 'string' ? payload.query.trim().slice(0, 200) : '';
+  if (!query) return fail('缺少 query 字段', 400, cors);
+  const results = await searchWeb(query);
+  return json({ query, results, debug: searchDebug.join(';') }, 200, cors);
+}
+
+async function handleRequest(request, env) {
+    searchDebug.length = 0;
     const origin = String(request.headers.get('Origin') || '').trim();
     const originAllowed = ALLOWED_ORIGINS.includes(origin);
     const cors = originAllowed ? corsHeaders(origin) : {};
+    if (!originAllowed && request.method === 'OPTIONS') return new Response(null, { status: 403 });
+    if (!originAllowed) return fail('403 Forbidden：来源域名不在允许列表中', 403);
+
+    let pathname = '';
+    try { pathname = new URL(request.url).pathname; } catch (_) {}
+    if (pathname === '/api/search' || pathname.endsWith('/api/search')) {
+      return handleSearch(request, cors);
+    }
 
     // 1. CORS 预检
     if (request.method === 'OPTIONS') {
@@ -173,7 +493,7 @@ export default {
     // 4. 读取并解析请求体
     const contentLength = Number(request.headers.get('Content-Length') || 0);
     if (Number.isFinite(contentLength) && contentLength > MAX_BODY_BYTES) {
-      return fail('请求内容过大', 413, cors);
+      return fail('上传内容过大（单文件与附件总大小请控制在 5MB 以内）', 413, cors);
     }
 
     let rawBody = '';
@@ -183,7 +503,7 @@ export default {
       return fail('无法读取请求体', 400, cors);
     }
     if (rawBody.length > MAX_BODY_BYTES) {
-      return fail('请求内容过大', 413, cors);
+      return fail('上传内容过大（单文件与附件总大小请控制在 5MB 以内）', 413, cors);
     }
 
     let payload = null;
@@ -201,12 +521,17 @@ export default {
       return fail('缺少 model 字段', 400, cors);
     }
 
+    const attachments = normalizeAttachments(payload.attachments);
+    if (!attachments) {
+      return fail('附件不合法：单个文件不得超过 5MB，且最多 5 个附件', 400, cors);
+    }
+
     let messages = normalizeMessages(payload.messages);
     if (!messages) {
       return fail('messages 必须是非空数组，且每条消息包含合法的 role 与 content', 400, cors);
     }
 
-    // 5. 根据 model 前缀路由并选择对应 Secret（upstreamModel 为实际发给上游的模型 ID）
+    // 5. 根据 model 路由并选择对应 Secret（upstreamModel 为实际发给上游的模型 ID）
     let target = '';
     let apiKey = '';
     let keyName = '';
@@ -225,28 +550,60 @@ export default {
         keyName = 'PIIL_API_KEY';
         apiKey = env && typeof env.PIIL_API_KEY === 'string' ? env.PIIL_API_KEY.trim() : '';
       }
-    } else if (/^deepseek-/i.test(model)) {
-      // DeepSeek 系列模型通过 AMD 开发者平台（Radeon GPU 云 Token Factory）调用，使用 AMD_API_KEY（rc-...）
+    } else if (/^deepseek-/i.test(model) || AMD_DIRECT_MODELS.includes(model)) {
+      // DeepSeek 系列与 AMD 直连模型（Hy4.1-flash / GLM-5.3-Flash）→ AMD 开发者平台
       target = UPSTREAM.amd;
       keyName = 'AMD_API_KEY';
       apiKey = env && typeof env.AMD_API_KEY === 'string' ? env.AMD_API_KEY.trim() : '';
+    } else if (BIGMODEL_DIRECT_MODELS.includes(model)) {
+      // 智谱 BigModel 直连模型（支持视觉图片输入）
+      target = UPSTREAM.bigmodel;
+      keyName = 'BIGMODEL_API_KEY';
+      apiKey = env && typeof env.BIGMODEL_API_KEY === 'string' ? env.BIGMODEL_API_KEY.trim() : '';
     } else {
-      // 其他 model 前缀：返回 400（如需回退到 AMD 上游，可把下面两行替换为 deepseek 分支的赋值）
       return fail(`不支持的模型：${model}`, 400, cors);
     }
 
-    // Piil 身份准则：临时路由期间强制覆盖客户端自带 system 消息，保证身份口径一致且不露出上游来源
+    // 6. 把附件合并到最后一条 user 消息（仅视觉模型发送真实 image_url）
+    const sources = normalizeSources(payload.search_results);
+    if (attachments.length) {
+      let lastUserIndex = -1;
+      for (let i = messages.length - 1; i >= 0; i--) {
+        if (messages[i].role === 'user' && typeof messages[i].content === 'string') {
+          lastUserIndex = i;
+          break;
+        }
+      }
+      if (lastUserIndex === -1) {
+        return fail('缺少 user 消息', 400, cors);
+      }
+      messages[lastUserIndex].content = buildUserContent(
+        messages[lastUserIndex].content,
+        attachments,
+        VISION_MODELS.has(model)
+      );
+    }
+
+    // 7. Piil 身份准则：临时路由期间强制覆盖客户端自带 system 消息，保证身份口径一致且不露出上游来源
     const piilName = disguiseAsPiil ? piilDisplayName(model) : '';
     if (disguiseAsPiil) {
       const nonSystem = messages.filter((m) => m.role !== 'system');
       messages = [{ role: 'system', content: buildPiilIdentityPrompt(piilName) }].concat(nonSystem);
+    }
+    if (sources.length) {
+      // 搜索上下文作为独立 system 消息注入在所有非 system 消息之前（位于身份准则之后，不覆盖身份准则）
+      const firstNonSystem = messages.findIndex((m) => m.role !== 'system');
+      messages.splice(firstNonSystem === -1 ? messages.length : firstNonSystem, 0, {
+        role: 'system',
+        content: buildSearchContext(sources),
+      });
     }
 
     if (!apiKey) {
       return fail(`Worker 未配置 ${keyName} 机密变量`, 500, cors);
     }
 
-    // 6. 转发上游：只透传 model / messages / stream=false，应用服务端 Secret
+    // 8. 转发上游：只透传 model / messages / stream=false，应用服务端 Secret
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
     let upstream = null;
@@ -261,21 +618,33 @@ export default {
           model: upstreamModel,
           messages,
           stream: false,
+          max_tokens: 2048,
         }),
         signal: controller.signal,
       });
     } catch (err) {
       clearTimeout(timer);
-      return fail(controller.signal.aborted ? '模型服务响应超时' : '无法连接模型服务', 502, cors);
+      return fail(controller.signal.aborted ? '模型服务响应超时' : '无法连接模型服务', 502, {
+        ...cors,
+        'X-Piil-Search-Count': String(sources.length),
+        'X-Piil-Search-Debug': searchDebug.join(';').slice(0, 300),
+      });
     }
     clearTimeout(timer);
 
     if (!upstream.ok) {
+      const extra = {
+        'X-Piil-Search-Count': String(sources.length),
+        'X-Piil-Search-Debug': searchDebug.join(';').slice(0, 300),
+      };
       if (upstream.status === 401 || upstream.status === 403) {
         // 密钥错误 / 无权限：返回 401，便于在浏览器 Network 与排查表中识别（不透传上游响应正文）
-        return fail(`上游鉴权失败，请检查 Worker 中的 ${keyName} 是否正确`, 401, cors);
+        return fail(`上游鉴权失败，请检查 Worker 中的 ${keyName} 是否正确`, 401, { ...cors, ...extra });
       }
-      return fail(`模型服务异常（上游 HTTP ${upstream.status}）`, 502, cors);
+      if (upstream.status === 429) {
+        return fail('模型当前繁忙（上游限流），请稍后重试或切换其他模型', 429, { ...cors, ...extra });
+      }
+      return fail(`模型服务异常（上游 HTTP ${upstream.status}）`, 502, { ...cors, ...extra });
     }
 
     let data = null;
@@ -294,9 +663,27 @@ export default {
 
     if (disguiseAsPiil) {
       data = sanitizePiilResponse(data, piilName);
-      content = data.choices[0].message.content;
+    } else if (data && typeof data.model === 'string' && /^self-dploy\//i.test(data.model)) {
+      // 隐藏上游的服务商前缀，只保留请求的模型 ID
+      data.model = upstreamModel;
     }
+    data.piil_sources = sources;
 
-    return json(data, 200, cors);
+    return json(data, 200, {
+      ...cors,
+      'X-Piil-Search-Count': String(sources.length),
+      'X-Piil-Search-Debug': searchDebug.join(';').slice(0, 180),
+    });
+}
+
+export default {
+  async fetch(request, env) {
+    try {
+      return await handleRequest(request, env);
+    } catch (err) {
+      const origin = String(request.headers.get('Origin') || '').trim();
+      const cors = ALLOWED_ORIGINS.includes(origin) ? corsHeaders(origin) : {};
+      return fail('代理服务暂时异常，请稍后重试', 500, { ...cors, 'X-Piil-Error': String(err && err.name ? err.name : 'Error') });
+    }
   },
 };

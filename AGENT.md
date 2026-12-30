@@ -1,15 +1,17 @@
 # Piil Agent 模式 — 架构与扩展说明
 
-> 适用版本：Piil 1.4.4（`APP_VERSION = "1.4.4"`）
+> 适用版本：Piil 1.5.0（`APP_VERSION = "1.5.0"`）
 > 位置：`agent-mode.css`、`agent-mode.js`（与聊天页 `chat.html` 同目录，随页面一起部署到 `https://www.pinkoc.top/Piil/`；Windows / Android 客户端自 1.4.0 起直接加载官方在线页面，不再内嵌副本）
 > 设计参考：DeepSeek Harness（dsh，https://github.com/deepseek-ai/deepseek-harness ）的「一切皆插件」与工具流水线理念；移动端交互参考第三方 Android 客户端 DSH Go（https://github.com/ccch1mneyyy/dsh-Go ）的使用方式。
 > **声明**：仅借鉴 dsh / DSH Go 的架构思想与交互模式，**没有复制其代码，也没有使用 DSH Go 的任何美术资源**（名称、图标、吉祥物等）；本项目所有图标仍为 Piil 的 `https://www.pinkoc.top/logo.png`。
 
+> **1.5.0 说明**：对话模式新增 `Hy4.1 Flash`（`Hy4.1-flash`）、`GLM-5.3-Flash`、`GLM-4.6V-Flash`（`glm-4.6v-flash`）三款模型并移除 Pollinations；`worker.js` 新增 `AMD_DIRECT_MODELS` / `BIGMODEL_DIRECT_MODELS` 白名单与全模型多模态（图片/附件 ≤ 5MB），服务端联网搜索独立为 `POST /api/search` 后以 `search_results` 注入对话；密钥仅存于 Worker Secret（`AMD_API_KEY` / `BIGMODEL_API_KEY`）。Agent 模式逻辑、存储键与工具 API 未变。
+>
 > **1.4.4 说明（重要）**：Agent 模式现为**客户端专属**。网页端打开 `/Piil/chat.html` 时会移除 `#agentToggle`、不加载 `agent-mode.js`、不暴露 `window.PiilAgent`，只保留对话模式与左上角「下载客户端」；客户端（桌面 `piilDesktop.isDesktopClient` / Android `PiilNative`）由 `chat.html` `<head>` 脚本设置 `window.__piilInClient = true` 与 `html.in-client`，动态加载 `agent-mode.js`，并保持「下载客户端」在首屏前隐藏。`agent-mode.js` 的 `initAgentMode()` 内另有 `isClientEnvironment()` 二次校验。Agent 逻辑、存储键与工具 API 未变。
 >
 > **1.4.1 说明**：聊天页文件由 `index.html` 改名为 `chat.html`（站点 `/Piil/chat.html`），官网改为 `index.html`（站点 `/Piil/`，旧 `/Piil/official` 为跳转页）；Agent 模式代码、存储键与交互均未变，下文关于原 `index.html` 的集成说明对 `chat.html` 同样适用。`worker.js` 的 `PIIL_FALLBACK_TO_DEEPSEEK` 临时开关只影响对话模式，不影响 Agent 模式。
 >
-> **1.4.0 说明**：客户端与网页版统一从 `https://www.pinkoc.top/Piil/index.html` 加载，Agent 的 localStorage 键名、逻辑与交互未变；但存储归属从 1.3.0 的本地 `file://` 源迁移到 `https://www.pinkoc.top` 源，旧版本地配置 / 记忆不会自动迁移，需重新填写一次。1.4.0 的「真实模型 + 同源 Worker 代理」只作用于**对话模式**的 `Piil 1.0 Flash` / `Piil 1.0` / `DeepSeek V4.1-Flash 1214`（`POST /api/chat/completions`，由根目录 `worker.js` 与 `functions/api/chat/completions.js` 提供：Piil 上游为 `piil.pinkoc.top`，DeepSeek 系列上游为 AMD 开发者平台 `developer.amd.com.cn/radeon/api/v1`，部署见 `cloudflare-setup-guide.md`），Agent 模式仍使用各自独立的模型配置与适配器，互不影响。
+> **1.4.0 说明**：客户端与网页版统一从 `https://www.pinkoc.top/Piil/index.html` 加载，Agent 的 localStorage 键名、逻辑与交互未变；但存储归属从 1.3.0 的本地 `file://` 源迁移到 `https://www.pinkoc.top` 源，旧版本地配置 / 记忆不会自动迁移，需重新填写一次。1.4.0 的「真实模型 + 同源 Worker 代理」只作用于**对话模式**的 `Piil 1.0 Flash` / `Piil 1.0` / `DeepSeek V4.1-Flash 1214` / `Hy4.1 Flash` / `GLM-5.3-Flash`（`POST /api/chat/completions`，由根目录 `worker.js` 与 `functions/api/chat/completions.js` 提供：Piil 上游为 `piil.pinkoc.top`，DeepSeek 系列上游为 AMD 开发者平台 `developer.amd.com.cn/radeon/api/v1`，部署见 `cloudflare-setup-guide.md`），Agent 模式仍使用各自独立的模型配置与适配器，互不影响。
 
 ---
 
@@ -19,7 +21,7 @@
 | --- | --- | --- |
 | `agent-mode.css` | 新增 | Agent 模式全部样式；复用 `index.html` 的 CSS 变量以自动适配深色 / 浅色主题；间距只用 1/2/4/8/16/24/32px；圆角 8/16/24px；无 Base64、无外部图片 |
 | `agent-mode.js` | 新增 | Agent 模式全部逻辑（约 3400 行，单文件 IIFE，无构建依赖）：配置、适配器、工具注册表与流水线、Agent 循环、会话、审批、队列、UI |
-| `index.html` | 集成（1.3.0）+ 对话模式改造（1.4.0） | 1.3.0：`<title>` 改 `Piil`、引入 `agent-mode.css`、顶部加入 `#agentToggle`、`</body>` 前引入 `agent-mode.js`。1.4.0：模型项新增 `data-worker-model`（`piil-1.0-flash` / `piil-1.0` / `DeepSeek-V4.1-Flash`）/ `fetchWorkerReply()` 请求同源 `/api/chat/completions` / `WORKER_API_BASE = '/api'` / `window.PiilChatConfig` / `canonical`，修复主题按钮重复切换；Agent 相关集成未变 |
+| `index.html` | 集成（1.3.0）+ 对话模式改造（1.4.0） | 1.3.0：`<title>` 改 `Piil`、引入 `agent-mode.css`、顶部加入 `#agentToggle`、`</body>` 前引入 `agent-mode.js`。1.4.0：模型项新增 `data-worker-model`（`piil-1.0-flash` / `piil-1.0` / `DeepSeek-V4.1-Flash` / `Hy4.1-flash` / `GLM-5.3-Flash`）/ `fetchWorkerReply()` 请求同源 `/api/chat/completions` / `WORKER_API_BASE = '/api'` / `window.PiilChatConfig` / `canonical`，修复主题按钮重复切换；Agent 相关集成未变 |
 | `api-service.html`、`official.html` | 改名 + 链接 | 「Piil Chat」→「Piil」；1.4.0 官网「在线体验 / API 服务 / 在线聊天」改为绝对地址（`https://www.pinkoc.top/Piil/...`）、静态回退 1.4.0 与更新日志 |
 | `desktop/main.js`、`desktop/preload.js`、`desktop/url-policy.js` | 扩展 | 应用身份（`app.setName('Piil')`、`setAppUserModelId`、`setAppDetails`）、`app:read-local-file` IPC（`read_local_file` 工具）；1.4.0：主窗口 / API 窗口改为加载官方在线页面，URL 策略与加载错误页重试（`app:retry-load`），移除 `sync-web.js` 与本地页面副本 |
 | `android/.../MainActivity.kt` | 扩展 | `PiilNative` JS 桥接（`openExternal`），包名迁移为 `top.pinkoc.piil`；1.4.0：加载官方在线页面、官方域名内导航、原生加载失败错误层与重试 |

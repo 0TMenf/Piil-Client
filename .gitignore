@@ -14,6 +14,7 @@ android/local.properties
 dist-site/
 
 # 临时文件与本地工具
+.wrangler/
 .build/
 .workbuddy/
 *.log
