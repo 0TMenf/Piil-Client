@@ -1,8 +1,10 @@
 # Piil — Windows 桌面客户端（Electron）
 
-> 当前版本：`1.5.0` · 开发/训练方：Pinkoc · 官网：https://www.pinkoc.top · 图标：https://www.pinkoc.top/logo.png
+> 当前版本：`1.5.1` · 开发/训练方：Pinkoc · 官网：https://www.pinkoc.top · 图标：https://www.pinkoc.top/logo.png
 >
-> **1.5.0 变更（当前）**：聊天页新增 `Hy4.1 Flash`、`GLM-5.3-Flash`、`GLM-4.6V-Flash` 三款模型，移除 Pollinations 系列；全模型支持图片与附件上传（单文件 ≤ 5MB）与真正的服务端联网搜索（`POST /api/search` → `search_results`）；Worker 新增 `BIGMODEL_API_KEY`、429 限流提示并隐藏上游服务商前缀；重打 `Piil-1.5.0-win-x64-setup.exe`（GitHub Release `v1.5.0`）。
+> **1.5.1 变更（当前）**：修复发消息后长时间无响应或状态卡死（`isGenerating` 看门狗与自动复位、仅用户主动停止时忽略 AbortError）；识别 Cloudflare 验证页与上游超时并给出具体提示和「重试」按钮；发送过程显示实时连接状态；重打 `Piil-1.5.1-win-x64-setup.exe`（GitHub Release `v1.5.1`）。
+>
+> **1.5.0 变更（历史）**：聊天页新增 `Hy4.1 Flash`、`GLM-5.3-Flash`、`GLM-4.6V-Flash` 三款模型，移除 Pollinations 系列；全模型支持图片与附件上传（单文件 ≤ 5MB）与真正的服务端联网搜索（`POST /api/search` → `search_results`）；Worker 新增 `BIGMODEL_API_KEY`、429 限流提示并隐藏上游服务商前缀；重打 `Piil-1.5.0-win-x64-setup.exe`（GitHub Release `v1.5.0`）。
 >
 > **1.4.4 变更（历史）**：① 修复 Windows 任务栏图标显示为空白页：`applyWindowsAppDetails()` 的 `appIconPath` 由 `app.asar` 内的 `icon.ico` 改为 `app.isPackaged ? process.execPath : ICON_PATH`（打包版使用 `Piil.exe` 内嵌图标资源，Explorer 可读）；② 网页端不再提供 Agent 模式（不加载 `agent-mode.js`），客户端内保留 Agent 并隐藏「下载客户端」；③ 重打 `Piil-1.4.4-win-x64-setup.exe`（GitHub Release `v1.4.4`）。
 >
@@ -56,7 +58,7 @@ desktop/
 │   ├── mock-update-server.js# 本地模拟 checkupdate.json（联调 / 验证弹窗）
 │   ├── test-update-core.js  # 更新核心单元测试（22 项）
 │   └── test-url-policy.js   # URL 策略单元测试（6 项）
-└── dist/                    # 打包产物（Piil-1.5.0-win-x64-setup.exe、win-unpacked/Piil.exe）
+└── dist/                    # 打包产物（Piil-1.5.1-win-x64-setup.exe、win-unpacked/Piil.exe）
 ```
 
 聊天页面与 Agent 模式的源文件在仓库根目录：`index.html`、`api-service.html`、`agent-mode.css`、`agent-mode.js`。
@@ -81,7 +83,7 @@ npm run dev
 :: 单元测试：更新核心 22 项 + URL 策略 6 项（共 28 项）
 npm test
 
-:: 打包 Windows x64 NSIS 安装包 → dist\Piil-1.5.0-win-x64-setup.exe
+:: 打包 Windows x64 NSIS 安装包 → dist\Piil-1.5.1-win-x64-setup.exe
 npm run dist
 
 :: 只生成免安装目录版 → dist\win-unpacked\Piil.exe
@@ -122,7 +124,7 @@ npm run pack
    - 5 秒**总超时**（`UPDATE_TIMEOUT_MS = 5000`，覆盖重定向链）
    - 禁用缓存：URL 追加 `_t=<时间戳>` + 请求头 `Cache-Control: no-cache, no-store, max-age=0`、`Pragma: no-cache`、`Accept: application/json`
    - 跟随最多 3 次重定向；非 2xx、非 JSON、字段非法一律视为失败
-2. 解析 JSON 并与 `APP_VERSION = "1.5.0"` 做**语义化版本比较**（数值比较，忽略 `v` 前缀与 `-beta` 等后缀）
+2. 解析 JSON 并与 `APP_VERSION = "1.5.1"` 做**语义化版本比较**（数值比较，忽略 `v` 前缀与 `-beta` 等后缀）
    - 仅当 `远程 version > 当前版本` 时弹更新窗口；否则正常进入
 3. 按平台选择下载链接：Windows 读取 `download_url_windows`
 4. 异常处理：网络失败 / 超时 / JSON 解析失败 → **不阻塞启动，静默跳过**，写入日志 `%APPDATA%\Piil\logs\update.log`
@@ -150,7 +152,7 @@ npm run pack
 
 ## 6. 版本号同步清单
 
-需要同时修改的位置（当前均为 `1.5.0`）：
+需要同时修改的位置（当前均为 `1.5.1`）：
 
 1. `desktop/package.json` → `"version"`
 2. `desktop/update-core.js` → `APP_VERSION`（主进程实际比较用的常量；`getAppInfo` 返回的版本、日志、User-Agent 也引用它）

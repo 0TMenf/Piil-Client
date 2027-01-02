@@ -2,7 +2,7 @@
 'use strict';
 
 /**
- * 组装 Cloudflare Pages 发布目录（默认 dist-site/），用于把 Piil 1.5.0 上传到
+ * 组装 Cloudflare Pages 发布目录（默认 dist-site/），用于把 Piil 1.5.1 上传到
  * https://www.pinkoc.top/Piil/ 对应的 Pages 项目。
  *
  * 用法（在仓库根目录执行，无需安装任何依赖）：
@@ -22,7 +22,7 @@
  *   │   ├── official.html         # 旧官网地址 /Piil/official 的跳转页（跳到 /Piil/）
  *   │   ├── checkupdate.json      # 客户端自动更新 / 官网下载区读取
  *   │   └── download/             # 能放进 Pages（≤ 25 MiB）的安装包自动复制到这里
- *   │       └── Piil-1.5.0-android.apk
+ *   │       └── Piil-1.5.1-android.apk
  *   ├── _routes.json              # 只让 /api/chat/completions 进入 Pages Function
  *   └── _headers                 # checkupdate.json 不缓存、index.html / chat.html 每次校验
  *

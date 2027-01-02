@@ -14,12 +14,12 @@
 - **自动更新**：启动时检查 `https://www.pinkoc.top/Piil/checkupdate.json`，支持非强制与强制更新、加载失败重试。
 - **API 安全**：前端不存放任何 API Key；同源 `POST /api/search` 与 `POST /api/chat/completions` 经 Cloudflare Pages Function + Worker 转发，校验 Origin 白名单后注入服务端密钥（`AMD_API_KEY` / `BIGMODEL_API_KEY` / `PIIL_API_KEY`）。
 
-## 下载（1.5.0）
+## 下载（1.5.1）
 
 | 平台 | 地址 | 说明 |
 | --- | --- | --- |
-| Windows x64 | https://github.com/0TMenf/Piil-Client/releases/download/v1.5.0/Piil-1.5.0-win-x64-setup.exe | Electron 33，未签名 |
-| Android | https://www.pinkoc.top/Piil/download/Piil-1.5.0-android.apk | Kotlin + WebView，包名 `top.pinkoc.piil`，debug 签名 |
+| Windows x64 | https://github.com/0TMenf/Piil-Client/releases/download/v1.5.1/Piil-1.5.1-win-x64-setup.exe | Electron 33，未签名 |
+| Android | https://www.pinkoc.top/Piil/download/Piil-1.5.1-android.apk | Kotlin + WebView，包名 `top.pinkoc.piil`，debug 签名 |
 | 网页版 | https://www.pinkoc.top/Piil/chat.html | 打开即用，随站点更新 |
 
 ## 项目结构

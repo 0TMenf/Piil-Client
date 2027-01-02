@@ -8,7 +8,9 @@
 
 ---
 
-> **1.5.0 变更（先看）**：对话模式新增 `Hy4.1 Flash`（`Hy4.1-flash`）、`GLM-5.3-Flash`、`GLM-4.6V-Flash`（`glm-4.6v-flash`），移除 Pollinations；`worker.js` 增加 `AMD_DIRECT_MODELS` / `BIGMODEL_DIRECT_MODELS` 白名单、全模型图片/附件多模态（单文件 ≤ 5MB，`MAX_BODY_BYTES = 12 MiB`）、429 限流提示与 `self-dploy/` 前缀隐藏。Secret 新增 `BIGMODEL_API_KEY`（智谱 BigModel），`AMD_API_KEY` 已更新，无需改 Pages 绑定。联网搜索拆为独立端点 `POST /api/search`（`functions/api/search.js` + `_routes.json` 增加 `/api/search`），结果随 `search_results` 传入 `/api/chat/completions`。`checkupdate.json` 升 1.5.0，Windows 安装包为 GitHub Release `v1.5.0`，Android APK 为 `/Piil/download/Piil-1.5.0-android.apk`。
+> **1.5.1 变更（先看）**：聊天页修复发消息后无响应/状态卡死（发送看门狗、仅用户主动停止时忽略 AbortError、识别安全验证拦截与上游超时并给出具体提示与「重试」按钮、实时连接状态提示）；`worker.js` 上游超时从 12 秒恢复为 45 秒（上游繁忙时实际响应 13~20 秒，12 秒会被误掐断），前端超时 55 秒。`checkupdate.json` 升 1.5.1，Windows 安装包为 GitHub Release `v1.5.1`，Android APK 为 `/Piil/download/Piil-1.5.1-android.apk`。
+>
+> **1.5.0 变更（历史）**：对话模式新增 `Hy4.1 Flash`（`Hy4.1-flash`）、`GLM-5.3-Flash`、`GLM-4.6V-Flash`（`glm-4.6v-flash`），移除 Pollinations；`worker.js` 增加 `AMD_DIRECT_MODELS` / `BIGMODEL_DIRECT_MODELS` 白名单、全模型图片/附件多模态（单文件 ≤ 5MB，`MAX_BODY_BYTES = 12 MiB`）、429 限流提示与 `self-dploy/` 前缀隐藏。Secret 新增 `BIGMODEL_API_KEY`（智谱 BigModel），`AMD_API_KEY` 已更新，无需改 Pages 绑定。联网搜索拆为独立端点 `POST /api/search`（`functions/api/search.js` + `_routes.json` 增加 `/api/search`），结果随 `search_results` 传入 `/api/chat/completions`。`checkupdate.json` 升 1.5.0，Windows 安装包为 GitHub Release `v1.5.0`，Android APK 为 `/Piil/download/Piil-1.5.0-android.apk`。
 >
 > **1.4.4 变更（历史）**：Agent 模式收敛为客户端专属（网页端 `/Piil/chat.html` 只有对话模式 + 左上角「下载客户端」，不加载 `agent-mode.js`；桌面/Android 客户端隐藏下载入口并启用 Agent）；Windows 安装包走 GitHub Release `v1.4.4`，Android APK 为 `/Piil/download/Piil-1.4.4-android.apk`；`checkupdate.json` 已升 1.4.4。
 >

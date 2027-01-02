@@ -1,10 +1,12 @@
 # Piil Agent 模式 — 架构与扩展说明
 
-> 适用版本：Piil 1.5.0（`APP_VERSION = "1.5.0"`）
+> 适用版本：Piil 1.5.1（`APP_VERSION = "1.5.1"`）
 > 位置：`agent-mode.css`、`agent-mode.js`（与聊天页 `chat.html` 同目录，随页面一起部署到 `https://www.pinkoc.top/Piil/`；Windows / Android 客户端自 1.4.0 起直接加载官方在线页面，不再内嵌副本）
 > 设计参考：DeepSeek Harness（dsh，https://github.com/deepseek-ai/deepseek-harness ）的「一切皆插件」与工具流水线理念；移动端交互参考第三方 Android 客户端 DSH Go（https://github.com/ccch1mneyyy/dsh-Go ）的使用方式。
 > **声明**：仅借鉴 dsh / DSH Go 的架构思想与交互模式，**没有复制其代码，也没有使用 DSH Go 的任何美术资源**（名称、图标、吉祥物等）；本项目所有图标仍为 Piil 的 `https://www.pinkoc.top/logo.png`。
 
+> **1.5.1 说明**：对话页修复发消息后无响应/状态卡死（发送看门狗、仅用户主动停止时忽略 AbortError、明确区分安全验证拦截与上游超时、提供重试按钮与实时连接提示）；`worker.js` 上游超时恢复 45 秒以适配上游 13~20 秒的实际响应时间。Agent 模式逻辑、存储键与工具 API 未变。
+>
 > **1.5.0 说明**：对话模式新增 `Hy4.1 Flash`（`Hy4.1-flash`）、`GLM-5.3-Flash`、`GLM-4.6V-Flash`（`glm-4.6v-flash`）三款模型并移除 Pollinations；`worker.js` 新增 `AMD_DIRECT_MODELS` / `BIGMODEL_DIRECT_MODELS` 白名单与全模型多模态（图片/附件 ≤ 5MB），服务端联网搜索独立为 `POST /api/search` 后以 `search_results` 注入对话；密钥仅存于 Worker Secret（`AMD_API_KEY` / `BIGMODEL_API_KEY`）。Agent 模式逻辑、存储键与工具 API 未变。
 >
 > **1.4.4 说明（重要）**：Agent 模式现为**客户端专属**。网页端打开 `/Piil/chat.html` 时会移除 `#agentToggle`、不加载 `agent-mode.js`、不暴露 `window.PiilAgent`，只保留对话模式与左上角「下载客户端」；客户端（桌面 `piilDesktop.isDesktopClient` / Android `PiilNative`）由 `chat.html` `<head>` 脚本设置 `window.__piilInClient = true` 与 `html.in-client`，动态加载 `agent-mode.js`，并保持「下载客户端」在首屏前隐藏。`agent-mode.js` 的 `initAgentMode()` 内另有 `isClientEnvironment()` 二次校验。Agent 逻辑、存储键与工具 API 未变。

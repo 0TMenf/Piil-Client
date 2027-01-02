@@ -58,8 +58,8 @@ const VISION_MODELS = new Set([
 const PIIL_FALLBACK_TO_DEEPSEEK = true;
 const DEEPSEEK_PROXY_MODEL = 'DeepSeek-V4.1-Flash';
 
-// 上游超时（毫秒）：前端超时为 60 秒，这里设 30 秒，超时后 Worker 返回明确的 502 JSON
-const UPSTREAM_TIMEOUT_MS = 12000;
+// 上游超时（毫秒）：上游繁忙时单次响应可达 13~20 秒，给足 45 秒避免误掐断；前端为 55 秒
+const UPSTREAM_TIMEOUT_MS = 45000;
 const SEARCH_TIMEOUT_MS = 3000;
 
 // 请求体与内容限制（支持 ≤5MB 图片 / 附件，base64 后约 6.7MB）
